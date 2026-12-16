@@ -1,0 +1,48 @@
+{
+  "module": "M02_Photometric_and_ROI",
+  "input_file": "01_dark_vignette.jpg",
+  "params": {
+    "gamma": 0.75,
+    "stretch_percentiles": [
+      2.0,
+      98.0
+    ],
+    "stretch_r_bounds": [
+      15.0,
+      231.0
+    ],
+    "has_vignette": true,
+    "slice_bounds_AB": [
+      15,
+      140
+    ]
+  },
+  "metrics_before_m1": {
+    "mu": 58.5308,
+    "sigma2": 6579.5694,
+    "sigma": 81.1145,
+    "entropy_E": 4.2341,
+    "sharpness_G": 22.7628,
+    "dark_pixel_pct": 66.82,
+    "bright_pixel_pct": 0.0
+  },
+  "metrics_after_m2": {
+    "mu": 65.9153,
+    "sigma2": 9638.9898,
+    "sigma": 98.1784,
+    "entropy_E": 3.1698,
+    "sharpness_G": 24.5037,
+    "dark_pixel_pct": 66.82,
+    "bright_pixel_pct": 4.99
+  },
+  "roi_stats": {
+    "roi_pixels": 1929,
+    "total_pixels": 50176,
+    "roi_area_pct_total": 3.84,
+    "roi_area_pct_valid_skin": 11.59
+  },
+  "artifacts": {
+    "photo_npy": "02_photo.npy",
+    "roi_mask_png": "02_roi_mask.png"
+  }
+}

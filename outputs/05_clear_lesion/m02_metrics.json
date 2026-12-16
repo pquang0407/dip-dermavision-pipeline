@@ -1,0 +1,48 @@
+{
+  "module": "M02_Photometric_and_ROI",
+  "input_file": "05_clear_lesion.jpg",
+  "params": {
+    "gamma": 1.0,
+    "stretch_percentiles": [
+      2.0,
+      98.0
+    ],
+    "stretch_r_bounds": [
+      69.0,
+      208.0
+    ],
+    "has_vignette": false,
+    "slice_bounds_AB": [
+      0,
+      97
+    ]
+  },
+  "metrics_before_m1": {
+    "mu": 143.8412,
+    "sigma2": 1139.8145,
+    "sigma": 33.7611,
+    "entropy_E": 7.0942,
+    "sharpness_G": 44.1904,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.09
+  },
+  "metrics_after_m2": {
+    "mu": 137.1965,
+    "sigma2": 3620.2384,
+    "sigma": 60.1684,
+    "entropy_E": 6.9068,
+    "sharpness_G": 78.6702,
+    "dark_pixel_pct": 3.25,
+    "bright_pixel_pct": 3.53
+  },
+  "roi_stats": {
+    "roi_pixels": 12848,
+    "total_pixels": 50176,
+    "roi_area_pct_total": 25.61,
+    "roi_area_pct_valid_skin": 25.61
+  },
+  "artifacts": {
+    "photo_npy": "02_photo.npy",
+    "roi_mask_png": "02_roi_mask.png"
+  }
+}

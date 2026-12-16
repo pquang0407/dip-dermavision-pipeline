@@ -1,0 +1,48 @@
+{
+  "module": "M02_Photometric_and_ROI",
+  "input_file": "02_bright_glare.jpg",
+  "params": {
+    "gamma": 1.8,
+    "stretch_percentiles": [
+      2.0,
+      98.0
+    ],
+    "stretch_r_bounds": [
+      21.0,
+      232.0
+    ],
+    "has_vignette": false,
+    "slice_bounds_AB": [
+      0,
+      140
+    ]
+  },
+  "metrics_before_m1": {
+    "mu": 219.3507,
+    "sigma2": 1284.5099,
+    "sigma": 35.8401,
+    "entropy_E": 5.5685,
+    "sharpness_G": 13.5736,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 3.43
+  },
+  "metrics_after_m2": {
+    "mu": 214.5083,
+    "sigma2": 2500.2376,
+    "sigma": 50.0024,
+    "entropy_E": 5.4028,
+    "sharpness_G": 21.632,
+    "dark_pixel_pct": 3.0,
+    "bright_pixel_pct": 17.54
+  },
+  "roi_stats": {
+    "roi_pixels": 3083,
+    "total_pixels": 50176,
+    "roi_area_pct_total": 6.14,
+    "roi_area_pct_valid_skin": 6.14
+  },
+  "artifacts": {
+    "photo_npy": "02_photo.npy",
+    "roi_mask_png": "02_roi_mask.png"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "module": "M02_Photometric_and_ROI",
+  "input_file": "03_low_contrast.jpg",
+  "params": {
+    "gamma": 1.0,
+    "stretch_percentiles": [
+      2.0,
+      98.0
+    ],
+    "stretch_r_bounds": [
+      117.0,
+      160.0
+    ],
+    "has_vignette": false,
+    "slice_bounds_AB": [
+      0,
+      119
+    ]
+  },
+  "metrics_before_m1": {
+    "mu": 141.5211,
+    "sigma2": 81.8747,
+    "sigma": 9.0485,
+    "entropy_E": 5.0517,
+    "sharpness_G": 10.7697,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0
+  },
+  "metrics_after_m2": {
+    "mu": 146.0698,
+    "sigma2": 2324.6339,
+    "sigma": 48.2145,
+    "entropy_E": 4.8817,
+    "sharpness_G": 59.1187,
+    "dark_pixel_pct": 2.4,
+    "bright_pixel_pct": 3.2
+  },
+  "roi_stats": {
+    "roi_pixels": 12555,
+    "total_pixels": 50176,
+    "roi_area_pct_total": 25.02,
+    "roi_area_pct_valid_skin": 25.02
+  },
+  "artifacts": {
+    "photo_npy": "02_photo.npy",
+    "roi_mask_png": "02_roi_mask.png"
+  }
+}

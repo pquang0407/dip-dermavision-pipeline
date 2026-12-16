@@ -1,0 +1,461 @@
+[
+  {
+    "m01": {
+      "module": "M01_Quality_Diagnosis",
+      "input_file": "01_dark_vignette.jpg",
+      "shape_hw": [
+        224,
+        224
+      ],
+      "dtype": "uint8",
+      "metrics": {
+        "mu": 58.5308,
+        "sigma2": 6579.5694,
+        "sigma": 81.1145,
+        "entropy_E": 4.2341,
+        "sharpness_G": 22.7628,
+        "dark_pixel_pct": 66.82,
+        "bright_pixel_pct": 0.0
+      },
+      "diagnosis": {
+        "status_tags": [
+          "qua_toi",
+          "thong_tin_thap"
+        ],
+        "primary_status": "qua_toi",
+        "is_standard_ok": false,
+        "recommended_actions": [
+          "Module 2: dung Gamma < 1 (vd: gamma=0.5-0.7) hoac Logarit de nang sang",
+          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+        ],
+        "thresholds_used": {
+          "dark_mu_max": 85.0,
+          "bright_mu_min": 185.0,
+          "low_contrast_var_max": 400.0,
+          "blur_grad_max": 18.0,
+          "low_entropy_max": 5.5
+        }
+      },
+      "artifacts": {
+        "gray_npy": "01_gray.npy",
+        "baseline_json": "qa_baseline.json"
+      }
+    },
+    "m02": {
+      "module": "M02_Photometric_and_ROI",
+      "input_file": "01_dark_vignette.jpg",
+      "params": {
+        "gamma": 0.75,
+        "stretch_percentiles": [
+          2.0,
+          98.0
+        ],
+        "stretch_r_bounds": [
+          15.0,
+          231.0
+        ],
+        "has_vignette": true,
+        "slice_bounds_AB": [
+          15,
+          140
+        ]
+      },
+      "metrics_before_m1": {
+        "mu": 58.5308,
+        "sigma2": 6579.5694,
+        "sigma": 81.1145,
+        "entropy_E": 4.2341,
+        "sharpness_G": 22.7628,
+        "dark_pixel_pct": 66.82,
+        "bright_pixel_pct": 0.0
+      },
+      "metrics_after_m2": {
+        "mu": 65.9153,
+        "sigma2": 9638.9898,
+        "sigma": 98.1784,
+        "entropy_E": 3.1698,
+        "sharpness_G": 24.5037,
+        "dark_pixel_pct": 66.82,
+        "bright_pixel_pct": 4.99
+      },
+      "roi_stats": {
+        "roi_pixels": 1929,
+        "total_pixels": 50176,
+        "roi_area_pct_total": 3.84,
+        "roi_area_pct_valid_skin": 11.59
+      },
+      "artifacts": {
+        "photo_npy": "02_photo.npy",
+        "roi_mask_png": "02_roi_mask.png"
+      }
+    }
+  },
+  {
+    "m01": {
+      "module": "M01_Quality_Diagnosis",
+      "input_file": "02_bright_glare.jpg",
+      "shape_hw": [
+        224,
+        224
+      ],
+      "dtype": "uint8",
+      "metrics": {
+        "mu": 219.3507,
+        "sigma2": 1284.5099,
+        "sigma": 35.8401,
+        "entropy_E": 5.5685,
+        "sharpness_G": 13.5736,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 3.43
+      },
+      "diagnosis": {
+        "status_tags": [
+          "qua_sang",
+          "bi_mo"
+        ],
+        "primary_status": "qua_sang",
+        "is_standard_ok": false,
+        "recommended_actions": [
+          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
+          "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian"
+        ],
+        "thresholds_used": {
+          "dark_mu_max": 85.0,
+          "bright_mu_min": 185.0,
+          "low_contrast_var_max": 400.0,
+          "blur_grad_max": 18.0,
+          "low_entropy_max": 5.5
+        }
+      },
+      "artifacts": {
+        "gray_npy": "01_gray.npy",
+        "baseline_json": "qa_baseline.json"
+      }
+    },
+    "m02": {
+      "module": "M02_Photometric_and_ROI",
+      "input_file": "02_bright_glare.jpg",
+      "params": {
+        "gamma": 1.8,
+        "stretch_percentiles": [
+          2.0,
+          98.0
+        ],
+        "stretch_r_bounds": [
+          21.0,
+          232.0
+        ],
+        "has_vignette": false,
+        "slice_bounds_AB": [
+          0,
+          140
+        ]
+      },
+      "metrics_before_m1": {
+        "mu": 219.3507,
+        "sigma2": 1284.5099,
+        "sigma": 35.8401,
+        "entropy_E": 5.5685,
+        "sharpness_G": 13.5736,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 3.43
+      },
+      "metrics_after_m2": {
+        "mu": 214.5083,
+        "sigma2": 2500.2376,
+        "sigma": 50.0024,
+        "entropy_E": 5.4028,
+        "sharpness_G": 21.632,
+        "dark_pixel_pct": 3.0,
+        "bright_pixel_pct": 17.54
+      },
+      "roi_stats": {
+        "roi_pixels": 3083,
+        "total_pixels": 50176,
+        "roi_area_pct_total": 6.14,
+        "roi_area_pct_valid_skin": 6.14
+      },
+      "artifacts": {
+        "photo_npy": "02_photo.npy",
+        "roi_mask_png": "02_roi_mask.png"
+      }
+    }
+  },
+  {
+    "m01": {
+      "module": "M01_Quality_Diagnosis",
+      "input_file": "03_low_contrast.jpg",
+      "shape_hw": [
+        224,
+        224
+      ],
+      "dtype": "uint8",
+      "metrics": {
+        "mu": 141.5211,
+        "sigma2": 81.8747,
+        "sigma": 9.0485,
+        "entropy_E": 5.0517,
+        "sharpness_G": 10.7697,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0
+      },
+      "diagnosis": {
+        "status_tags": [
+          "tuong_phan_kem",
+          "bi_mo",
+          "thong_tin_thap"
+        ],
+        "primary_status": "tuong_phan_kem",
+        "is_standard_ok": false,
+        "recommended_actions": [
+          "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+          "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
+          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+        ],
+        "thresholds_used": {
+          "dark_mu_max": 85.0,
+          "bright_mu_min": 185.0,
+          "low_contrast_var_max": 400.0,
+          "blur_grad_max": 18.0,
+          "low_entropy_max": 5.5
+        }
+      },
+      "artifacts": {
+        "gray_npy": "01_gray.npy",
+        "baseline_json": "qa_baseline.json"
+      }
+    },
+    "m02": {
+      "module": "M02_Photometric_and_ROI",
+      "input_file": "03_low_contrast.jpg",
+      "params": {
+        "gamma": 1.0,
+        "stretch_percentiles": [
+          2.0,
+          98.0
+        ],
+        "stretch_r_bounds": [
+          117.0,
+          160.0
+        ],
+        "has_vignette": false,
+        "slice_bounds_AB": [
+          0,
+          119
+        ]
+      },
+      "metrics_before_m1": {
+        "mu": 141.5211,
+        "sigma2": 81.8747,
+        "sigma": 9.0485,
+        "entropy_E": 5.0517,
+        "sharpness_G": 10.7697,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0
+      },
+      "metrics_after_m2": {
+        "mu": 146.0698,
+        "sigma2": 2324.6339,
+        "sigma": 48.2145,
+        "entropy_E": 4.8817,
+        "sharpness_G": 59.1187,
+        "dark_pixel_pct": 2.4,
+        "bright_pixel_pct": 3.2
+      },
+      "roi_stats": {
+        "roi_pixels": 12555,
+        "total_pixels": 50176,
+        "roi_area_pct_total": 25.02,
+        "roi_area_pct_valid_skin": 25.02
+      },
+      "artifacts": {
+        "photo_npy": "02_photo.npy",
+        "roi_mask_png": "02_roi_mask.png"
+      }
+    }
+  },
+  {
+    "m01": {
+      "module": "M01_Quality_Diagnosis",
+      "input_file": "04_blurry_lesion.jpg",
+      "shape_hw": [
+        224,
+        224
+      ],
+      "dtype": "uint8",
+      "metrics": {
+        "mu": 198.7741,
+        "sigma2": 96.7786,
+        "sigma": 9.8376,
+        "entropy_E": 4.5348,
+        "sharpness_G": 8.1271,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0
+      },
+      "diagnosis": {
+        "status_tags": [
+          "qua_sang",
+          "tuong_phan_kem",
+          "bi_mo",
+          "thong_tin_thap"
+        ],
+        "primary_status": "qua_sang",
+        "is_standard_ok": false,
+        "recommended_actions": [
+          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
+          "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+          "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
+          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+        ],
+        "thresholds_used": {
+          "dark_mu_max": 85.0,
+          "bright_mu_min": 185.0,
+          "low_contrast_var_max": 400.0,
+          "blur_grad_max": 18.0,
+          "low_entropy_max": 5.5
+        }
+      },
+      "artifacts": {
+        "gray_npy": "01_gray.npy",
+        "baseline_json": "qa_baseline.json"
+      }
+    },
+    "m02": {
+      "module": "M02_Photometric_and_ROI",
+      "input_file": "04_blurry_lesion.jpg",
+      "params": {
+        "gamma": 1.5,
+        "stretch_percentiles": [
+          2.0,
+          98.0
+        ],
+        "stretch_r_bounds": [
+          127.0,
+          189.0
+        ],
+        "has_vignette": false,
+        "slice_bounds_AB": [
+          0,
+          140
+        ]
+      },
+      "metrics_before_m1": {
+        "mu": 198.7741,
+        "sigma2": 96.7786,
+        "sigma": 9.8376,
+        "entropy_E": 4.5348,
+        "sharpness_G": 8.1271,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0
+      },
+      "metrics_after_m2": {
+        "mu": 201.3811,
+        "sigma2": 1875.8918,
+        "sigma": 43.3116,
+        "entropy_E": 4.3952,
+        "sharpness_G": 41.3883,
+        "dark_pixel_pct": 2.21,
+        "bright_pixel_pct": 9.62
+      },
+      "roi_stats": {
+        "roi_pixels": 2298,
+        "total_pixels": 50176,
+        "roi_area_pct_total": 4.58,
+        "roi_area_pct_valid_skin": 4.58
+      },
+      "artifacts": {
+        "photo_npy": "02_photo.npy",
+        "roi_mask_png": "02_roi_mask.png"
+      }
+    }
+  },
+  {
+    "m01": {
+      "module": "M01_Quality_Diagnosis",
+      "input_file": "05_clear_lesion.jpg",
+      "shape_hw": [
+        224,
+        224
+      ],
+      "dtype": "uint8",
+      "metrics": {
+        "mu": 143.8412,
+        "sigma2": 1139.8145,
+        "sigma": 33.7611,
+        "entropy_E": 7.0942,
+        "sharpness_G": 44.1904,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.09
+      },
+      "diagnosis": {
+        "status_tags": [
+          "dat_chuan"
+        ],
+        "primary_status": "dat_chuan",
+        "is_standard_ok": true,
+        "recommended_actions": [
+          "Anh dat chuan dau vao; chay pipeline chuan voi tham so nhe"
+        ],
+        "thresholds_used": {
+          "dark_mu_max": 85.0,
+          "bright_mu_min": 185.0,
+          "low_contrast_var_max": 400.0,
+          "blur_grad_max": 18.0,
+          "low_entropy_max": 5.5
+        }
+      },
+      "artifacts": {
+        "gray_npy": "01_gray.npy",
+        "baseline_json": "qa_baseline.json"
+      }
+    },
+    "m02": {
+      "module": "M02_Photometric_and_ROI",
+      "input_file": "05_clear_lesion.jpg",
+      "params": {
+        "gamma": 1.0,
+        "stretch_percentiles": [
+          2.0,
+          98.0
+        ],
+        "stretch_r_bounds": [
+          69.0,
+          208.0
+        ],
+        "has_vignette": false,
+        "slice_bounds_AB": [
+          0,
+          97
+        ]
+      },
+      "metrics_before_m1": {
+        "mu": 143.8412,
+        "sigma2": 1139.8145,
+        "sigma": 33.7611,
+        "entropy_E": 7.0942,
+        "sharpness_G": 44.1904,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.09
+      },
+      "metrics_after_m2": {
+        "mu": 137.1965,
+        "sigma2": 3620.2384,
+        "sigma": 60.1684,
+        "entropy_E": 6.9068,
+        "sharpness_G": 78.6702,
+        "dark_pixel_pct": 3.25,
+        "bright_pixel_pct": 3.53
+      },
+      "roi_stats": {
+        "roi_pixels": 12848,
+        "total_pixels": 50176,
+        "roi_area_pct_total": 25.61,
+        "roi_area_pct_valid_skin": 25.61
+      },
+      "artifacts": {
+        "photo_npy": "02_photo.npy",
+        "roi_mask_png": "02_roi_mask.png"
+      }
+    }
+  }
+]
