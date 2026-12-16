@@ -1,0 +1,41 @@
+{
+  "module": "M01_Quality_Diagnosis",
+  "input_file": "01_dark_vignette.jpg",
+  "shape_hw": [
+    224,
+    224
+  ],
+  "dtype": "uint8",
+  "metrics": {
+    "mu": 58.5308,
+    "sigma2": 6579.5694,
+    "sigma": 81.1145,
+    "entropy_E": 4.2341,
+    "sharpness_G": 22.7628,
+    "dark_pixel_pct": 66.82,
+    "bright_pixel_pct": 0.0
+  },
+  "diagnosis": {
+    "status_tags": [
+      "qua_toi",
+      "thong_tin_thap"
+    ],
+    "primary_status": "qua_toi",
+    "is_standard_ok": false,
+    "recommended_actions": [
+      "Module 2: dung Gamma < 1 (vd: gamma=0.5-0.7) hoac Logarit de nang sang",
+      "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+    ],
+    "thresholds_used": {
+      "dark_mu_max": 85.0,
+      "bright_mu_min": 185.0,
+      "low_contrast_var_max": 400.0,
+      "blur_grad_max": 18.0,
+      "low_entropy_max": 5.5
+    }
+  },
+  "artifacts": {
+    "gray_npy": "01_gray.npy",
+    "baseline_json": "qa_baseline.json"
+  }
+}

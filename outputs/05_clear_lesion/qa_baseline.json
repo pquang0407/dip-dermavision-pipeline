@@ -1,0 +1,39 @@
+{
+  "module": "M01_Quality_Diagnosis",
+  "input_file": "05_clear_lesion.jpg",
+  "shape_hw": [
+    224,
+    224
+  ],
+  "dtype": "uint8",
+  "metrics": {
+    "mu": 143.8412,
+    "sigma2": 1139.8145,
+    "sigma": 33.7611,
+    "entropy_E": 7.0942,
+    "sharpness_G": 44.1904,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.09
+  },
+  "diagnosis": {
+    "status_tags": [
+      "dat_chuan"
+    ],
+    "primary_status": "dat_chuan",
+    "is_standard_ok": true,
+    "recommended_actions": [
+      "Anh dat chuan dau vao; chay pipeline chuan voi tham so nhe"
+    ],
+    "thresholds_used": {
+      "dark_mu_max": 85.0,
+      "bright_mu_min": 185.0,
+      "low_contrast_var_max": 400.0,
+      "blur_grad_max": 18.0,
+      "low_entropy_max": 5.5
+    }
+  },
+  "artifacts": {
+    "gray_npy": "01_gray.npy",
+    "baseline_json": "qa_baseline.json"
+  }
+}

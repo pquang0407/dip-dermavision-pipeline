@@ -1,0 +1,43 @@
+{
+  "module": "M01_Quality_Diagnosis",
+  "input_file": "03_low_contrast.jpg",
+  "shape_hw": [
+    224,
+    224
+  ],
+  "dtype": "uint8",
+  "metrics": {
+    "mu": 141.5211,
+    "sigma2": 81.8747,
+    "sigma": 9.0485,
+    "entropy_E": 5.0517,
+    "sharpness_G": 10.7697,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0
+  },
+  "diagnosis": {
+    "status_tags": [
+      "tuong_phan_kem",
+      "bi_mo",
+      "thong_tin_thap"
+    ],
+    "primary_status": "tuong_phan_kem",
+    "is_standard_ok": false,
+    "recommended_actions": [
+      "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+      "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
+      "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+    ],
+    "thresholds_used": {
+      "dark_mu_max": 85.0,
+      "bright_mu_min": 185.0,
+      "low_contrast_var_max": 400.0,
+      "blur_grad_max": 18.0,
+      "low_entropy_max": 5.5
+    }
+  },
+  "artifacts": {
+    "gray_npy": "01_gray.npy",
+    "baseline_json": "qa_baseline.json"
+  }
+}

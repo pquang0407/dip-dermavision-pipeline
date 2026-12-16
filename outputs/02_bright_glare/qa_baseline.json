@@ -1,0 +1,41 @@
+{
+  "module": "M01_Quality_Diagnosis",
+  "input_file": "02_bright_glare.jpg",
+  "shape_hw": [
+    224,
+    224
+  ],
+  "dtype": "uint8",
+  "metrics": {
+    "mu": 219.3507,
+    "sigma2": 1284.5099,
+    "sigma": 35.8401,
+    "entropy_E": 5.5685,
+    "sharpness_G": 13.5736,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 3.43
+  },
+  "diagnosis": {
+    "status_tags": [
+      "qua_sang",
+      "bi_mo"
+    ],
+    "primary_status": "qua_sang",
+    "is_standard_ok": false,
+    "recommended_actions": [
+      "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
+      "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian"
+    ],
+    "thresholds_used": {
+      "dark_mu_max": 85.0,
+      "bright_mu_min": 185.0,
+      "low_contrast_var_max": 400.0,
+      "blur_grad_max": 18.0,
+      "low_entropy_max": 5.5
+    }
+  },
+  "artifacts": {
+    "gray_npy": "01_gray.npy",
+    "baseline_json": "qa_baseline.json"
+  }
+}
