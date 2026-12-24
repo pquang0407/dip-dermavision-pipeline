@@ -51,19 +51,21 @@
     "entropy_delta_valid": -0.1874,
     "saturated_pixel_pct_valid": 4.04,
     "scoring_info_D": {
-      "selected_id": 2,
-      "score": 1.3485,
-      "local_contrast": 81.12,
+      "selected_id": 8,
+      "score": 1.0257,
+      "roi_confidence": "HIGH",
+      "local_contrast": 65.01,
       "rim_touch_ratio": 0.0,
-      "dist_center_norm": 0.357,
+      "min_border_dist_px": 71,
+      "dist_center_norm": 0.218,
       "num_candidates_raw": 9
     }
   },
   "roi_stats": {
-    "roi_pixels": 13804,
+    "roi_pixels": 254,
     "total_pixels": 50176,
-    "roi_area_pct_total": 27.51,
-    "roi_area_pct_valid_skin": 27.51,
+    "roi_area_pct_total": 0.51,
+    "roi_area_pct_valid_skin": 0.51,
     "num_connected_components": 1
   },
   "roi_ablation_abcd": {
@@ -89,10 +91,10 @@
       "num_connected_components": 18
     },
     "D_otsu_morph_scored": {
-      "roi_pixels": 13804,
+      "roi_pixels": 254,
       "total_pixels": 50176,
-      "roi_area_pct_total": 27.51,
-      "roi_area_pct_valid_skin": 27.51,
+      "roi_area_pct_total": 0.51,
+      "roi_area_pct_valid_skin": 0.51,
       "num_connected_components": 1
     }
   },

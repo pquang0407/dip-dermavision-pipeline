@@ -93,6 +93,7 @@ def main() -> None:
         raise RuntimeError(f"Module 2 White-box verification failed: {m2_checks}")
     print(f"[OK] White-box textbook verification passed (M1: {len(m1_checks)}/{len(m1_checks)}, M2: {len(m2_checks)}/{len(m2_checks)}).")
 
+    effective_method = "B" if (args.slice_low is not None or args.slice_high is not None) else args.roi_method
     out_root = Path(args.output)
     if args.input:
         res = run_pipeline_single(
@@ -105,16 +106,17 @@ def main() -> None:
         m2 = res["m02"]["metrics_after_m2"]
         roi = res["m02"]["roi_stats"]
         p2 = res["m02"]["params"]
-        print(f"[M1->M2] {res['m01']['input_file']} | method={p2['roi_method_selected']} | gamma={p2['gamma']} | otsu={p2['otsu_threshold']} | vig={vig['vignette_border_pct']}%")
-        print(f"  M1 Full : mu={m1_full['mu']:.2f}, var={m1_full['sigma2']:.1f}, E={m1_full['entropy_E']:.3f}, G_tb={m1_full['G_textbook']:.4f}, G_sobel={m1_full['G_sobel']:.2f}")
-        print(f"  M1 Valid: mu={m1['mu']:.2f}, var={m1['sigma2']:.1f}, E={m1['entropy_E']:.3f}, G_tb={m1['G_textbook']:.4f}, G_sobel={m1['G_sobel']:.2f} | tags={res['m01']['diagnosis']['status_tags']}")
-        print(f"  M2 Valid: mu={m2['mu']:.2f}, var={m2['sigma2']:.1f}, E={m2['entropy_E']:.3f}, G_tb={m2['G_textbook']:.4f} | ROI={roi['roi_area_pct_valid_skin']:.2f}% (CC={roi['num_connected_components']})")
+        conf = res["m02"]["diagnostics_m2"]["scoring_info_D"].get("roi_confidence", "-")
+        print(f"[M1->M2] {res['m01']['input_file']} | method={p2['roi_method_selected']} | gamma={p2['gamma']} | A,B={p2['slice_bounds_AB']} | otsu={p2['otsu_threshold']} | vig={vig['vignette_border_pct']}%")
+        print(f"  M1 Full : mu={m1_full['mu']:.2f}, var={m1_full['sigma2']:.1f}, E={m1_full['entropy_E']:.3f}, G_tb={m1_full['G_textbook']:.5f}, G_sobel={m1_full['G_sobel']:.2f}")
+        print(f"  M1 Valid: mu={m1['mu']:.2f}, var={m1['sigma2']:.1f}, E={m1['entropy_E']:.3f}, G_tb={m1['G_textbook']:.5f}, G_sobel={m1['G_sobel']:.2f} | tags={res['m01']['diagnosis']['status_tags']}")
+        print(f"  M2 Valid: mu={m2['mu']:.2f}, var={m2['sigma2']:.1f}, E={m2['entropy_E']:.3f}, G_tb={m2['G_textbook']:.5f} | ROI={roi['roi_area_pct_valid_skin']:.2f}% (CC={roi['num_connected_components']}, conf={conf})")
     else:
         summary = run_all_raw(
             ROOT / "data" / "raw", out_root,
             gamma=args.gamma, slice_low=args.slice_low, slice_high=args.slice_high, roi_method=args.roi_method,
         )
-        print(f"\n[M1 -> M2] Processed {len(summary)} raw dermoscopy images (ROI method={args.roi_method}):")
+        print(f"\n[M1 -> M2] Processed {len(summary)} raw dermoscopy images (ROI method={effective_method}):")
         for item in summary:
             f_name = item["m01"]["input_file"]
             m1 = item["m01"]["metrics"]
@@ -123,11 +125,12 @@ def main() -> None:
             roi = item["m02"]["roi_stats"]
             abl = item["m02"]["roi_ablation_abcd"]
             tags = ",".join(item["m01"]["diagnosis"]["status_tags"])
+            conf = item["m02"]["diagnostics_m2"]["scoring_info_D"].get("roi_confidence", "-")
             print(
                 f"  - {f_name:22s} | tags=[{tags}] | g={p2['gamma']:.2f} | "
-                f"mu_v:{m1['mu']:5.1f}->{m2['mu']:5.1f} | G_tb:{m1['G_textbook']:.4f}->{m2['G_textbook']:.4f} | "
-                f"ROI(A->D): A={abl['A_legacy_percentile']['roi_area_pct_valid_skin']:5.1f}%(CC={abl['A_legacy_percentile']['num_connected_components']:2d}) -> "
-                f"D={roi['roi_area_pct_valid_skin']:5.1f}%(CC={roi['num_connected_components']})"
+                f"mu_v:{m1['mu']:5.1f}->{m2['mu']:5.1f} | G_tb:{m1['G_textbook']:.5f}->{m2['G_textbook']:.5f} | "
+                f"ROI(A->{p2['roi_method_selected']}): A={abl['A_legacy_percentile']['roi_area_pct_valid_skin']:5.1f}%(CC={abl['A_legacy_percentile']['num_connected_components']:3d}) -> "
+                f"{p2['roi_method_selected']}={roi['roi_area_pct_valid_skin']:5.1f}%(CC={roi['num_connected_components']}, {conf})"
             )
 
 

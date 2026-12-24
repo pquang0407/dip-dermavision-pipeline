@@ -53,8 +53,10 @@
     "scoring_info_D": {
       "selected_id": 9,
       "score": 1.7836,
+      "roi_confidence": "HIGH",
       "local_contrast": 158.42,
       "rim_touch_ratio": 0.0,
+      "min_border_dist_px": 56,
       "dist_center_norm": 0.118,
       "num_candidates_raw": 19
     }

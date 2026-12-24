@@ -276,20 +276,39 @@ def select_best_lesion_component(
     mask_u8: np.ndarray,
     photo: np.ndarray,
     valid_mask: np.ndarray,
+    pre_morph_mask: np.ndarray | None = None,
+    rim_width_px: int = 7,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Method D candidate scoring: select the most plausible lesion component using
-    local skin-ring contrast, boundary-contact penalty, area plausibility, and gentle interior prior.
+    """Method D candidate scoring (border-aware): select the most plausible lesion component
+    using local skin-ring contrast, pre- and post-morphology boundary-contact penalty (wider
+    rim band so Closing 5x5 padding shrinkage cannot mask border-hugging regions), area
+    plausibility, and gentle interior prior. Emits roi_confidence ('HIGH' / 'LOW_CONFIDENCE').
     """
     h, w = mask_u8.shape
     valid_bool = valid_mask > 0
     valid_area = max(int(np.sum(valid_bool)), 1)
-    # Identify outer boundary pixels of the valid FOV (both image edges and vignette rim)
-    valid_inner = binary_erode_whitebox(valid_mask, ksize=5) > 0
-    fov_rim = valid_bool & (~valid_inner)
+
+    # Wide boundary band (rim_width_px=7 -> ksize=15) catches regions pushed 2px inward by Closing 5x5
+    rim_k = 2 * int(rim_width_px) + 1
+    valid_inner = binary_erode_whitebox(valid_mask, ksize=rim_k) > 0
+    fov_rim_wide = valid_bool & (~valid_inner)
+    # Also include 7-px outer image border strip directly
+    img_border_band = np.zeros((h, w), dtype=bool)
+    img_border_band[:rim_width_px, :] = True
+    img_border_band[-rim_width_px:, :] = True
+    img_border_band[:, :rim_width_px] = True
+    img_border_band[:, -rim_width_px:] = True
+    border_zone = fov_rim_wide | img_border_band
+
+    pre_border_bool = None
+    if pre_morph_mask is not None:
+        pre_border_bool = (pre_morph_mask > 0) & border_zone
 
     labels, stats = connected_components_whitebox(mask_u8)
     if not stats:
-        return np.zeros_like(mask_u8), {"num_candidates": 0, "selected_id": 0, "score": 0.0}
+        return np.zeros_like(mask_u8), {
+            "num_candidates": 0, "selected_id": 0, "score": 0.0, "roi_confidence": "LOW_CONFIDENCE"
+        }
 
     min_area = max(int(0.005 * valid_area), 25)
     max_area = int(0.75 * valid_area)
@@ -306,23 +325,29 @@ def select_best_lesion_component(
             continue
         comp_bool = labels == st["id"]
         comp_u8 = np.where(comp_bool, np.uint8(255), np.uint8(0))
+        ys, xs = np.where(comp_bool)
+        min_border_dist = int(min(ys.min(), h - 1 - ys.max(), xs.min(), w - 1 - xs.max()))
 
         # 1. Local contrast against surrounding skin ring (dilate 15x15 minus comp)
         ring = (binary_dilate_whitebox(comp_u8, ksize=15) > 0) & (~comp_bool) & valid_bool
         mu_in = float(np.mean(photo[comp_bool]))
         mu_ring = float(np.mean(photo[ring])) if np.any(ring) else float(np.mean(photo[valid_bool]))
-        local_contrast = max(mu_ring - mu_in, 0.0) / 255.0  # darker than surrounding skin -> higher
+        local_contrast = max(mu_ring - mu_in, 0.0) / 255.0
 
-        # 2. Boundary contact ratio (fraction of component pixels touching FOV rim / image edge)
-        rim_touch_ratio = float(np.sum(comp_bool & fov_rim) / area)
-        # Also check perimeter contact
-        edge_touch_ratio = float(st["border_px"] / max(np.sqrt(area), 1.0))
+        # 2. Border-hugging ratio (post-morphology inside 7-px zone + pre-morphology overlap)
+        post_rim_ratio = float(np.sum(comp_bool & border_zone) / area)
+        if pre_border_bool is not None:
+            comp_dil = binary_dilate_whitebox(comp_u8, ksize=7) > 0
+            pre_rim_ratio = float(np.sum(comp_dil & pre_border_bool) / area)
+        else:
+            pre_rim_ratio = post_rim_ratio
+        rim_touch_ratio = max(post_rim_ratio, min(pre_rim_ratio, 1.0))
 
         # 3. Gentle centrality score (allows off-center lesions while penalizing corner artifacts)
         dist_norm = float(np.hypot(st["cy"] - cy0, st["cx"] - cx0) / max_dist)
         center_score = max(1.0 - 0.85 * dist_norm, 0.1)
 
-        # 4. Area plausibility (log-scaled so medium/large lesions beat tiny specks without blindly picking huge bg)
+        # 4. Area plausibility
         area_ratio = area / valid_area
         area_score = float(np.sqrt(min(area_ratio, 0.45) / 0.45))
 
@@ -331,25 +356,30 @@ def select_best_lesion_component(
             + 0.70 * center_score
             + 0.45 * area_score
             - 2.20 * rim_touch_ratio
-            - 0.25 * min(edge_touch_ratio, 2.0)
+            - (0.35 if min_border_dist <= 3 else 0.0)
         )
         if score > best_score:
             best_score = score
             best_id = st["id"]
+            confidence = "LOW_CONFIDENCE" if (score < 0.45 or rim_touch_ratio > 0.25) else "HIGH"
             best_detail = {
                 "selected_id": best_id,
                 "score": round(score, 4),
+                "roi_confidence": confidence,
                 "local_contrast": round(local_contrast * 255.0, 2),
                 "rim_touch_ratio": round(rim_touch_ratio, 4),
+                "min_border_dist_px": min_border_dist,
                 "dist_center_norm": round(dist_norm, 3),
                 "num_candidates_raw": len(stats),
             }
 
     if best_id == 0:
-        # Fallback to largest component if none passed min/max area filter
         largest = max(stats, key=lambda d: d["area"])
         best_id = largest["id"]
-        best_detail = {"selected_id": best_id, "score": 0.0, "num_candidates_raw": len(stats), "fallback": "largest"}
+        best_detail = {
+            "selected_id": best_id, "score": 0.0, "roi_confidence": "LOW_CONFIDENCE",
+            "num_candidates_raw": len(stats), "fallback": "largest",
+        }
 
     out_mask = np.where(labels == best_id, np.uint8(255), np.uint8(0))
     return out_mask, best_detail
@@ -472,7 +502,7 @@ def run_roi_ablation_abcd(
     morph_d = binary_close_whitebox(morph_d, ksize=5)
     morph_d = fill_holes_whitebox(morph_d)
     morph_d = np.where(valid_mask > 0, morph_d, np.uint8(0)).astype(np.uint8)
-    mask_d, scoring_info = select_best_lesion_component(morph_d, img_photo, valid_mask)
+    mask_d, scoring_info = select_best_lesion_component(morph_d, img_photo, valid_mask, pre_morph_mask=mask_c)
 
     return {
         "photo": img_photo,
@@ -546,6 +576,24 @@ def verify_m02_whitebox_small_matrices() -> list[dict[str, Any]]:
     # Both must cleanly separate [28..42] from [195..220]
     ok_otsu = (42 <= t_wb < 195) and bool(np.array_equal(m_bimodal <= t_wb, m_bimodal <= int(t_cv)))
     checks.append({"transform": "Otsu Thresholding (White-box vs OpenCV)", "max_abs_err": abs(int(t_wb) - int(t_cv)), "passed": ok_otsu})
+
+    # 7. Exact 5x5 Textbook Intensity Slicing [4, 5] (Dinh Phu Hung 2020, p. 77, 3-bit levels 0..7)
+    m_tb5 = np.array([
+        [0, 1, 2, 3, 4],
+        [1, 4, 5, 4, 2],
+        [2, 5, 7, 5, 3],
+        [3, 4, 5, 4, 1],
+        [6, 7, 2, 1, 0],
+    ], dtype=np.uint8)
+    s_tb1 = apply_lut_whitebox(m_tb5, build_intensity_slice_lut(4, 5, mode=1, highlight_val=7))
+    s_tb1_exp = np.where((m_tb5 >= 4) & (m_tb5 <= 5), 7, 0).astype(np.uint8)
+    s_tb2 = apply_lut_whitebox(m_tb5, build_intensity_slice_lut(4, 5, mode=2, highlight_val=7))
+    s_tb2_exp = np.where((m_tb5 >= 4) & (m_tb5 <= 5), 7, m_tb5).astype(np.uint8)
+    checks.append({
+        "transform": "Textbook 5x5 Intensity Slicing [4,5] (p.77)",
+        "max_abs_err": int(max(np.max(np.abs(s_tb1.astype(int) - s_tb1_exp.astype(int))), np.max(np.abs(s_tb2.astype(int) - s_tb2_exp.astype(int))))),
+        "passed": bool(np.array_equal(s_tb1, s_tb1_exp) and np.array_equal(s_tb2, s_tb2_exp)),
+    })
 
     return checks
 
