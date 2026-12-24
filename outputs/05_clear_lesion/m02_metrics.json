@@ -50,10 +50,11 @@
   "diagnostics_m2": {
     "entropy_delta_valid": -0.1874,
     "saturated_pixel_pct_valid": 4.04,
+    "roi_confidence": "LOW_CONFIDENCE",
     "scoring_info_D": {
       "selected_id": 8,
       "score": 1.0257,
-      "roi_confidence": "HIGH",
+      "roi_confidence": "LOW_CONFIDENCE",
       "local_contrast": 65.01,
       "rim_touch_ratio": 0.0,
       "min_border_dist_px": 71,

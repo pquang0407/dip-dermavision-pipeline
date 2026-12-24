@@ -361,7 +361,7 @@ def select_best_lesion_component(
         if score > best_score:
             best_score = score
             best_id = st["id"]
-            confidence = "LOW_CONFIDENCE" if (score < 0.45 or rim_touch_ratio > 0.25) else "HIGH"
+            confidence = "LOW_CONFIDENCE" if (score < 0.45 or rim_touch_ratio > 0.25 or area_ratio < 0.01) else "HIGH"
             best_detail = {
                 "selected_id": best_id,
                 "score": round(score, 4),
@@ -577,20 +577,26 @@ def verify_m02_whitebox_small_matrices() -> list[dict[str, Any]]:
     ok_otsu = (42 <= t_wb < 195) and bool(np.array_equal(m_bimodal <= t_wb, m_bimodal <= int(t_cv)))
     checks.append({"transform": "Otsu Thresholding (White-box vs OpenCV)", "max_abs_err": abs(int(t_wb) - int(t_cv)), "passed": ok_otsu})
 
-    # 7. Exact 5x5 Textbook Intensity Slicing [4, 5] (Dinh Phu Hung 2020, p. 77, 3-bit levels 0..7)
+    # 7. Exact 5x5 Textbook Intensity Slicing [4, 5] (Dinh Phu Hung 2020, pp. 77-78, 3-bit levels 0..7)
     m_tb5 = np.array([
-        [0, 1, 2, 3, 4],
-        [1, 4, 5, 4, 2],
-        [2, 5, 7, 5, 3],
-        [3, 4, 5, 4, 1],
-        [6, 7, 2, 1, 0],
+        [1, 2, 5, 2, 3],
+        [4, 3, 6, 5, 3],
+        [6, 5, 4, 6, 6],
+        [1, 4, 4, 7, 4],
+        [3, 5, 6, 7, 2],
     ], dtype=np.uint8)
     s_tb1 = apply_lut_whitebox(m_tb5, build_intensity_slice_lut(4, 5, mode=1, highlight_val=7))
-    s_tb1_exp = np.where((m_tb5 >= 4) & (m_tb5 <= 5), 7, 0).astype(np.uint8)
+    s_tb1_exp = np.array([
+        [0, 0, 7, 0, 0],
+        [7, 0, 0, 7, 0],
+        [0, 7, 7, 0, 0],
+        [0, 7, 7, 0, 7],
+        [0, 7, 0, 0, 0],
+    ], dtype=np.uint8)
     s_tb2 = apply_lut_whitebox(m_tb5, build_intensity_slice_lut(4, 5, mode=2, highlight_val=7))
     s_tb2_exp = np.where((m_tb5 >= 4) & (m_tb5 <= 5), 7, m_tb5).astype(np.uint8)
     checks.append({
-        "transform": "Textbook 5x5 Intensity Slicing [4,5] (p.77)",
+        "transform": "Textbook 5x5 Intensity Slicing [4,5] (pp.77-78)",
         "max_abs_err": int(max(np.max(np.abs(s_tb1.astype(int) - s_tb1_exp.astype(int))), np.max(np.abs(s_tb2.astype(int) - s_tb2_exp.astype(int))))),
         "passed": bool(np.array_equal(s_tb1, s_tb1_exp) and np.array_equal(s_tb2, s_tb2_exp)),
     })
@@ -703,6 +709,7 @@ def run_module2(
         "diagnostics_m2": {
             "entropy_delta_valid": entropy_delta,
             "saturated_pixel_pct_valid": metrics_after_valid["saturated_pixel_pct"],
+            "roi_confidence": res["scoring_info_D"].get("roi_confidence", "N/A") if method_key == "D" else "N/A",
             "scoring_info_D": res["scoring_info_D"],
         },
         "roi_stats": roi_stats,

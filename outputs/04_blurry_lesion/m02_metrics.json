@@ -50,6 +50,7 @@
   "diagnostics_m2": {
     "entropy_delta_valid": -0.1396,
     "saturated_pixel_pct_valid": 4.38,
+    "roi_confidence": "HIGH",
     "scoring_info_D": {
       "selected_id": 1,
       "score": 1.7228,

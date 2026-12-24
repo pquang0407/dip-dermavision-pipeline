@@ -1,0 +1,215 @@
+{
+  "module": "M04_Spatial_Filtering_and_Template_Matching",
+  "params": {
+    "filter_name": "median",
+    "ksize": 3,
+    "sigma": 1.0,
+    "runtime_ms": 2.78
+  },
+  "metrics_before_m4": {
+    "mu": 137.5049,
+    "mu_norm": 0.5392,
+    "sigma2": 2097.1163,
+    "sigma2_norm": 0.0323,
+    "sigma": 45.7943,
+    "entropy_E": 6.4094,
+    "G_textbook": 0.04874,
+    "G_sobel": 78.1235,
+    "sharpness_G": 0.04874,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_after_m4": {
+    "mu": 137.2246,
+    "mu_norm": 0.5381,
+    "sigma2": 2048.5068,
+    "sigma2_norm": 0.0315,
+    "sigma": 45.2604,
+    "entropy_E": 6.4038,
+    "G_textbook": 0.038822,
+    "G_sobel": 69.4923,
+    "sharpness_G": 0.038822,
+    "dark_pixel_pct": 0.01,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.01
+  },
+  "template_matching": {
+    "best_x": 72,
+    "best_y": 60,
+    "template_hw": [
+      96,
+      96
+    ],
+    "max_cosine_corr": 0.9359,
+    "threshold": 0.85,
+    "accepted": true
+  },
+  "noise_benchmark": [
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "noisy_input",
+      "ksize": "-",
+      "mse": 968.94,
+      "psnr_db": 18.27,
+      "ssim": 0.4708,
+      "time_ms": 0.0
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "mean",
+      "ksize": "3x3",
+      "mse": 179.58,
+      "psnr_db": 25.59,
+      "ssim": 0.7261,
+      "time_ms": 0.75
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "mean",
+      "ksize": "5x5",
+      "mse": 183.82,
+      "psnr_db": 25.49,
+      "ssim": 0.7508,
+      "time_ms": 0.85
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "binomial",
+      "ksize": "3x3",
+      "mse": 186.75,
+      "psnr_db": 25.42,
+      "ssim": 0.7218,
+      "time_ms": 0.83
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "binomial",
+      "ksize": "5x5",
+      "mse": 150.85,
+      "psnr_db": 26.35,
+      "ssim": 0.7734,
+      "time_ms": 0.95
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "gaussian",
+      "ksize": "3x3",
+      "mse": 178.43,
+      "psnr_db": 25.62,
+      "ssim": 0.7303,
+      "time_ms": 0.88
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "gaussian",
+      "ksize": "5x5",
+      "mse": 152.96,
+      "psnr_db": 26.28,
+      "ssim": 0.7677,
+      "time_ms": 0.97
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "median",
+      "ksize": "3x3",
+      "mse": 47.0,
+      "psnr_db": 31.41,
+      "ssim": 0.9371,
+      "time_ms": 3.41
+    },
+    {
+      "noise": "salt_pepper_5pct",
+      "filter": "median",
+      "ksize": "5x5",
+      "mse": 88.82,
+      "psnr_db": 28.65,
+      "ssim": 0.877,
+      "time_ms": 8.37
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "noisy_input",
+      "ksize": "-",
+      "mse": 226.34,
+      "psnr_db": 24.58,
+      "ssim": 0.634,
+      "time_ms": 0.0
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "mean",
+      "ksize": "3x3",
+      "mse": 82.4,
+      "psnr_db": 28.97,
+      "ssim": 0.858,
+      "time_ms": 1.09
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "mean",
+      "ksize": "5x5",
+      "mse": 137.1,
+      "psnr_db": 26.76,
+      "ssim": 0.8027,
+      "time_ms": 0.97
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "binomial",
+      "ksize": "3x3",
+      "mse": 69.54,
+      "psnr_db": 29.71,
+      "ssim": 0.8682,
+      "time_ms": 0.8
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "binomial",
+      "ksize": "5x5",
+      "mse": 81.18,
+      "psnr_db": 29.04,
+      "ssim": 0.8718,
+      "time_ms": 0.89
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "gaussian",
+      "ksize": "3x3",
+      "mse": 71.74,
+      "psnr_db": 29.57,
+      "ssim": 0.8697,
+      "time_ms": 0.84
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "gaussian",
+      "ksize": "5x5",
+      "mse": 77.78,
+      "psnr_db": 29.22,
+      "ssim": 0.8741,
+      "time_ms": 1.0
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "median",
+      "ksize": "3x3",
+      "mse": 77.44,
+      "psnr_db": 29.24,
+      "ssim": 0.8346,
+      "time_ms": 5.12
+    },
+    {
+      "noise": "gaussian_sigma15",
+      "filter": "median",
+      "ksize": "5x5",
+      "mse": 98.28,
+      "psnr_db": 28.21,
+      "ssim": 0.8234,
+      "time_ms": 15.14
+    }
+  ],
+  "artifacts": {
+    "spatial_clean_npy": "04_spatial_clean.npy"
+  }
+}

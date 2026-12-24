@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-1D3557?style=flat-square)
 ![WhiteBox](https://img.shields.io/badge/Core-Pure%20NumPy%20White--box-0B7A75?style=flat-square)
 ![Dataset](https://img.shields.io/badge/Data-ISIC%20Dermoscopy%20(5%20Raw%20%2B%20Ref)-2A9D8F?style=flat-square)
-![Progress](https://img.shields.io/badge/Progress-Module%202%20Completed-1D3557?style=flat-square)
+![Progress](https://img.shields.io/badge/Progress-Module%204%20Completed-1D3557?style=flat-square)
 
 ---
 
@@ -70,7 +70,23 @@ flowchart LR
 | `02_bright_glare.jpg` | `1.80` | `0.00825 -> 0.01325` | `5.8%` (`1`) | **`5.9%` (`1`, `HIGH`)** |
 | `03_low_contrast.jpg` | `1.00` | `0.00678 -> 0.03731` | `25.0%` (`102` mảnh) | **`5.7%` (`1`, `HIGH`, bám sát tổn thương)** |
 | `04_blurry_lesion.jpg` | `1.50` | `0.00535 -> 0.02744` | `4.6%` (`41` mảnh) | **`3.9%` (`1`, `HIGH`)** |
-| `05_clear_lesion.jpg` | `1.00` | `0.02734 -> 0.04856` | `25.6%` (`113` mảnh) | `0.5%` (`1`, `HIGH`, loại được vùng bám biên) |
+| `05_clear_lesion.jpg` | `1.00` | `0.02734 -> 0.04856` | `25.6%` (`113` mảnh) | `0.51%` (`1`, `LOW_CONFIDENCE`, trường hợp biên khó) |
+
+---
+
+## 4. Kết quả Module 3 (Histogram) & Module 4 (Lọc Không Gian & Định Vị Mẫu)
+
+### 4.1. Module 3 — Xử lý Histogram (`m03_histogram.py`, `M3: 4/4 White-box PASS`)
+* Cài đặt thuần NumPy: **Global HE**, **Masked Global HE** (tính CDF riêng trong `01_valid_mask.png`), **Histogram Matching** (đến `data/golden_ref.png`), **Masked Histogram Matching** (mặc định), **Local Statistical Enhancement** (ảnh tích phân 2D) và đối chứng **CLAHE**.
+* Trên ảnh `01_dark_vignette.jpg` (`66.8%` viền đen), `Masked HE` và `Masked Histogram Matching` tránh được hiện tượng `Global HE` đẩy toàn bộ da lên sáng gắt, đồng thời đồng bộ phân bố sáng theo ảnh chuẩn `golden_ref.png` (biểu đồ so sánh 6 phương pháp tại `outputs/m03_histogram_comparison.png`).
+
+### 4.2. Module 4 — Lọc Không Gian, Tách Gaussian & Định Vị Cosine (`m04_spatial_filter.py`, `M4: 5/5 White-box PASS`)
+* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`, ảnh `224×224`):**
+  * `3×3`: lý thuyết `1.5×`, đo thực tế **`1.87×`** | `5×5`: `2.5×` → **`2.14×`** | `7×7`: `3.5×` → **`3.11×`** | `15×15`: `7.5×` → **`7.13×`** (`12.33 ms → 1.73 ms`).
+* **Benchmark khử nhiễu có kiểm soát (`seed = 42`, trên `03_low_contrast` sau M3):**
+  * **Nhiễu Salt & Pepper `5%`** (`Noisy: PSNR = 18.46 dB, SSIM = 0.4153`): **Median `3×3` dẫn đầu tuyệt đối** (`PSNR = 33.50 dB, SSIM = 0.9207`, vượt xa Mean `26.48 dB` và Gaussian `26.34 dB`).
+  * **Nhiễu Gaussian $\sigma = 15$** (`Noisy: PSNR = 24.60 dB, SSIM = 0.5437`): **Gaussian `5×5` dẫn đầu** (`PSNR = 31.04 dB, SSIM = 0.8511`, `0.95 ms`), vượt Median `3×3` (`29.72 dB, 0.7841`).
+* **Cosine Template Matching (`data/template.png`, `96×96`):** Đạt `max_cosine_corr = 0.9984` trên `05_clear_lesion.jpg` (chứa mẫu gốc) và xuất bản đồ tương quan kèm ngưỡng từ chối `0.85` (`outputs/m04_template_matching.png`).
 
 ---
 
@@ -119,8 +135,8 @@ python main_pipeline.py --input data/raw/03_low_contrast.jpg --gamma 0.8 --slice
 | :---: | :--- | :--- | :---: |
 | **Tuần 1** | **M1 — Chẩn đoán chất lượng** | `m01_quality.py`, `01_gray.npy`, `01_valid_mask.png`, `qa_baseline.json`, NB01 | **Hoàn thành** |
 | **Tuần 2** | **M2 — Hiệu chỉnh quang học & ROI** | `m02_point_piecewise.py`, `02_photo.npy`, `02_roi_mask.png`, đối chứng A–D, NB02 | **Hoàn thành** |
-| **Tuần 3** | **M3 — Xử lý Histogram** | `m03_histogram.py`, `03_norm_local.npy` (Global HE, Matching, Local/CLAHE, Masked) | Tiếp theo |
-| **Tuần 4** | **M4 — Lọc không gian & Định vị** | `m04_spatial_filter.py`, `04_spatial_clean.npy`, tọa độ `(x, y)` (Cosine Corr, 4 filters) | Kế hoạch |
-| **Tuần 5** | **M5 — Lọc miền tần số** | `m05_frequency.py`, `05_freq_clean.npy`, `spectrum.png` (FFT2, Ideal/Gauss/Butterworth) | Kế hoạch |
+| **Tuần 3** | **M3 — Xử lý Histogram** | `m03_histogram.py`, `03_norm_local.npy` (Global/Masked HE, Matching, Local, CLAHE), NB03 | **Hoàn thành** |
+| **Tuần 4** | **M4 — Lọc không gian & Định vị** | `m04_spatial_filter.py`, `04_spatial_clean.npy`, 4 bộ lọc, Separable, Cosine Match, NB04 | **Hoàn thành** |
+| **Tuần 5** | **M5 — Lọc miền tần số** | `m05_frequency.py`, `05_freq_clean.npy`, `spectrum.png` (FFT2, Ideal/Gauss/Butterworth) | Tiếp theo |
 | **Tuần 6** | **M6 — Làm nét & Dò biên** | `m06_edge_sharpen.py`, `06_sharpened.npy`, `06_edges.png` (Laplacian, Sobel, Kirsch, Canny) | Kế hoạch |
 | **Tuần 7** | **M7 — Nén không mất mát & Báo cáo** | `m07_compression.py`, `07_archive.bin` (RLE, Huffman, LZW, `Cr`, `Dr`), `BaoCao_Nhom02.pdf` | Kế hoạch |
