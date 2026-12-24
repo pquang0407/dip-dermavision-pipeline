@@ -1,0 +1,72 @@
+{
+  "module": "M06_Sharpening_and_Edge_Detection",
+  "params": {
+    "sharp_alpha": 0.4,
+    "canny_low": 0.12,
+    "canny_high": 0.28
+  },
+  "metrics_before_m6": {
+    "mu": 136.0478,
+    "mu_norm": 0.5335,
+    "sigma2": 1949.9863,
+    "sigma2_norm": 0.03,
+    "sigma": 44.1586,
+    "entropy_E": 7.3548,
+    "G_textbook": 0.03512,
+    "G_sobel": 63.6103,
+    "sharpness_G": 0.03512,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_after_m6_sharpened": {
+    "mu": 138.8672,
+    "mu_norm": 0.5446,
+    "sigma2": 2153.3929,
+    "sigma2_norm": 0.0331,
+    "sigma": 46.4047,
+    "entropy_E": 7.4331,
+    "G_textbook": 0.046271,
+    "G_sobel": 79.5129,
+    "sharpness_G": 0.046271,
+    "dark_pixel_pct": 0.01,
+    "bright_pixel_pct": 0.07,
+    "saturated_pixel_pct": 0.01
+  },
+  "edge_detectors_summary": {
+    "roberts": {
+      "mean_response": 15.35,
+      "edge_density_pct": 10.76
+    },
+    "sobel": {
+      "mean_response": 23.04,
+      "edge_density_pct": 22.51
+    },
+    "prewitt": {
+      "mean_response": 24.64,
+      "edge_density_pct": 24.84
+    },
+    "kirsch": {
+      "mean_response": 20.91,
+      "edge_density_pct": 20.04
+    },
+    "laplace": {
+      "mean_response": 16.58,
+      "edge_density_pct": 14.53
+    },
+    "canny": {
+      "mean_response": 17.87,
+      "edge_density_pct": 7.01
+    }
+  },
+  "lesion_geometry": {
+    "lesion_area_px": 6193,
+    "lesion_perimeter_px": 546,
+    "circularity_4piA_P2": 0.2611
+  },
+  "artifacts": {
+    "sharpened_npy": "06_sharpened.npy",
+    "edges_png": "06_edges.png",
+    "lesion_overlay_png": "06_lesion_overlay.png"
+  }
+}

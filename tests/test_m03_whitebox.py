@@ -17,7 +17,7 @@ from modules.m03_histogram import (
 
 def test_m03_whitebox_all():
     checks = verify_m03_whitebox_small_matrices()
-    assert len(checks) == 4
+    assert len(checks) == 5
     for c in checks:
         assert c["passed"], f"Failed Module 3 white-box check: {c}"
 
@@ -35,8 +35,10 @@ def test_cdf_monotonic_and_ends_at_one():
 def test_histogram_matching_identity_on_same_image():
     rng = np.random.default_rng(7)
     img = rng.integers(30, 220, size=(64, 64), dtype=np.uint8)
-    out, _ = histogram_matching_whitebox(img, img)
-    assert np.array_equal(out, img), "Matching an image to itself must be exact identity"
+    out_nc, _ = histogram_matching_whitebox(img, img, rule="nearest_cdf")
+    assert np.array_equal(out_nc, img), "Nearest-CDF matching to itself must be exact identity"
+    out_tb, _ = histogram_matching_whitebox(img, img, rule="textbook")
+    assert int(np.max(np.abs(out_tb.astype(int) - img.astype(int)))) <= 2, "Textbook matching to itself must be within <=2 levels"
 
 
 if __name__ == "__main__":

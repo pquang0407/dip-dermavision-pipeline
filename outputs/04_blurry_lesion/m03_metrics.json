@@ -3,6 +3,7 @@
   "selected_method": "masked_matching",
   "params": {
     "ref_image": "golden_ref.png",
+    "matching_rule": "textbook",
     "clahe_clip_limit": 2.0,
     "clahe_tile_size": 8,
     "local_window": 15
@@ -21,7 +22,8 @@
       "dark_pixel_pct": 2.21,
       "bright_pixel_pct": 9.62,
       "saturated_pixel_pct": 4.38,
-      "lesion_skin_contrast": 158.72
+      "lesion_skin_contrast": 158.72,
+      "D_CDF_vs_ref": 0.26311
     },
     "global_he": {
       "mu": 134.78,
@@ -36,7 +38,8 @@
       "dark_pixel_pct": 5.23,
       "bright_pixel_pct": 9.62,
       "saturated_pixel_pct": 2.37,
-      "lesion_skin_contrast": 88.22
+      "lesion_skin_contrast": 88.22,
+      "D_CDF_vs_ref": 0.10118
     },
     "masked_he": {
       "mu": 134.78,
@@ -51,37 +54,40 @@
       "dark_pixel_pct": 5.23,
       "bright_pixel_pct": 9.62,
       "saturated_pixel_pct": 2.37,
-      "lesion_skin_contrast": 88.22
+      "lesion_skin_contrast": 88.22,
+      "D_CDF_vs_ref": 0.10118
     },
     "hist_matching": {
-      "mu": 140.8446,
-      "mu_norm": 0.5523,
-      "sigma2": 2143.7579,
-      "sigma2_norm": 0.033,
-      "sigma": 46.3007,
-      "entropy_E": 4.3596,
-      "G_textbook": 0.043425,
-      "G_sobel": 64.6913,
-      "sharpness_G": 0.043425,
+      "mu": 140.6828,
+      "mu_norm": 0.5517,
+      "sigma2": 2091.2864,
+      "sigma2_norm": 0.0322,
+      "sigma": 45.7306,
+      "entropy_E": 4.3437,
+      "G_textbook": 0.04248,
+      "G_sobel": 63.3722,
+      "sharpness_G": 0.04248,
       "dark_pixel_pct": 0.0,
       "bright_pixel_pct": 0.0,
       "saturated_pixel_pct": 0.0,
-      "lesion_skin_contrast": 58.27
+      "lesion_skin_contrast": 59.02,
+      "D_CDF_vs_ref": 0.01694
     },
     "masked_matching": {
-      "mu": 140.8446,
-      "mu_norm": 0.5523,
-      "sigma2": 2143.7579,
-      "sigma2_norm": 0.033,
-      "sigma": 46.3007,
-      "entropy_E": 4.3596,
-      "G_textbook": 0.043425,
-      "G_sobel": 64.6913,
-      "sharpness_G": 0.043425,
+      "mu": 140.6828,
+      "mu_norm": 0.5517,
+      "sigma2": 2091.2864,
+      "sigma2_norm": 0.0322,
+      "sigma": 45.7306,
+      "entropy_E": 4.3437,
+      "G_textbook": 0.04248,
+      "G_sobel": 63.3722,
+      "sharpness_G": 0.04248,
       "dark_pixel_pct": 0.0,
       "bright_pixel_pct": 0.0,
       "saturated_pixel_pct": 0.0,
-      "lesion_skin_contrast": 58.27
+      "lesion_skin_contrast": 59.02,
+      "D_CDF_vs_ref": 0.01694
     },
     "local_stat": {
       "mu": 201.3819,
@@ -96,7 +102,24 @@
       "dark_pixel_pct": 2.21,
       "bright_pixel_pct": 9.62,
       "saturated_pixel_pct": 4.38,
-      "lesion_skin_contrast": 158.7
+      "lesion_skin_contrast": 158.7,
+      "D_CDF_vs_ref": 0.26311
+    },
+    "masked_matching_local": {
+      "mu": 149.0018,
+      "mu_norm": 0.5843,
+      "sigma2": 1510.0648,
+      "sigma2_norm": 0.0232,
+      "sigma": 38.8596,
+      "entropy_E": 4.5973,
+      "G_textbook": 0.049631,
+      "G_sobel": 72.3793,
+      "sharpness_G": 0.049631,
+      "dark_pixel_pct": 0.0,
+      "bright_pixel_pct": 0.01,
+      "saturated_pixel_pct": 0.01,
+      "lesion_skin_contrast": 37.03,
+      "D_CDF_vs_ref": 0.04919
     },
     "clahe": {
       "mu": 204.8618,
@@ -111,23 +134,25 @@
       "dark_pixel_pct": 2.13,
       "bright_pixel_pct": 11.84,
       "saturated_pixel_pct": 2.37,
-      "lesion_skin_contrast": 157.22
+      "lesion_skin_contrast": 157.22,
+      "D_CDF_vs_ref": 0.27604
     }
   },
   "metrics_selected": {
-    "mu": 140.8446,
-    "mu_norm": 0.5523,
-    "sigma2": 2143.7579,
-    "sigma2_norm": 0.033,
-    "sigma": 46.3007,
-    "entropy_E": 4.3596,
-    "G_textbook": 0.043425,
-    "G_sobel": 64.6913,
-    "sharpness_G": 0.043425,
+    "mu": 140.6828,
+    "mu_norm": 0.5517,
+    "sigma2": 2091.2864,
+    "sigma2_norm": 0.0322,
+    "sigma": 45.7306,
+    "entropy_E": 4.3437,
+    "G_textbook": 0.04248,
+    "G_sobel": 63.3722,
+    "sharpness_G": 0.04248,
     "dark_pixel_pct": 0.0,
     "bright_pixel_pct": 0.0,
     "saturated_pixel_pct": 0.0,
-    "lesion_skin_contrast": 58.27
+    "lesion_skin_contrast": 59.02,
+    "D_CDF_vs_ref": 0.01694
   },
   "artifacts": {
     "norm_local_npy": "03_norm_local.npy"

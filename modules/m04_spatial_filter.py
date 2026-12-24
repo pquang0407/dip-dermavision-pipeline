@@ -220,21 +220,42 @@ def cosine_template_matching_whitebox(
     template: np.ndarray,
     stride: int = 2,
     min_corr_threshold: float = 0.85,
+    zero_mean: bool = False,
+    min_patch_std: float = 1e-3,
 ) -> dict[str, Any]:
-    """Pure NumPy Normalized Cosine Correlation Template Matching:
-        cos(P, T) = <P, T> / (||P||_2 * ||T||_2)
-    Uses stride-sampled vectorized sliding windows for fast exact search + rejection threshold.
+    """Pure NumPy Template Matching supporting both:
+    - zero_mean=False: Raw Cosine Correlation (syllabus baseline)
+    - zero_mean=True : Zero-Mean Normalized Cross-Correlation (ZNCC, immune to flat/DC bias!)
+    Gracefully returns status='TEMPLATE_TOO_LARGE' when template > image (no crash on unseen small images).
     """
     img = gray.astype(np.float64)
     tpl = template.astype(np.float64)
     h, w = img.shape
     th, tw = tpl.shape
     if th > h or tw > w:
-        raise ValueError(f"Template {tpl.shape} larger than image {img.shape}")
+        return {
+            "status": "TEMPLATE_TOO_LARGE",
+            "mode": "ZNCC" if zero_mean else "Cosine",
+            "best_x": None, "best_y": None,
+            "template_hw": [int(th), int(tw)],
+            "image_hw": [int(h), int(w)],
+            "max_corr": 0.0,
+            "max_cosine_corr": 0.0,
+            "threshold": float(min_corr_threshold),
+            "accepted": False,
+            "corr_map": np.zeros((1, 1), dtype=np.float64),
+        }
 
-    t_norm = float(np.linalg.norm(tpl))
+    tpl_v = (tpl - float(np.mean(tpl))) if zero_mean else tpl
+    t_norm = float(np.linalg.norm(tpl_v))
     if t_norm < 1e-12:
-        return {"best_x": 0, "best_y": 0, "max_cosine_corr": 0.0, "accepted": False, "corr_map": np.zeros((1, 1))}
+        return {
+            "status": "DEGENERATE_TEMPLATE",
+            "mode": "ZNCC" if zero_mean else "Cosine",
+            "best_x": 0, "best_y": 0, "template_hw": [int(th), int(tw)],
+            "max_corr": 0.0, "max_cosine_corr": 0.0, "threshold": float(min_corr_threshold),
+            "accepted": False, "corr_map": np.zeros((1, 1), dtype=np.float64),
+        }
 
     ys = list(range(0, h - th + 1, stride))
     xs = list(range(0, w - tw + 1, stride))
@@ -243,9 +264,16 @@ def cosine_template_matching_whitebox(
     for iy, y in enumerate(ys):
         for ix, x in enumerate(xs):
             patch = img[y:y + th, x:x + tw]
-            p_norm = float(np.linalg.norm(patch))
+            if zero_mean:
+                if float(np.std(patch)) < min_patch_std:
+                    corr_map[iy, ix] = 0.0
+                    continue
+                patch_v = patch - float(np.mean(patch))
+            else:
+                patch_v = patch
+            p_norm = float(np.linalg.norm(patch_v))
             if p_norm > 1e-12:
-                corr_map[iy, ix] = float(np.sum(patch * tpl) / (p_norm * t_norm))
+                corr_map[iy, ix] = float(np.sum(patch_v * tpl_v) / (p_norm * t_norm))
 
     best_flat = int(np.argmax(corr_map))
     by_i, bx_i = np.unravel_index(best_flat, corr_map.shape)
@@ -253,14 +281,29 @@ def cosine_template_matching_whitebox(
     max_corr = float(corr_map[by_i, bx_i])
 
     return {
+        "status": "OK",
+        "mode": "ZNCC" if zero_mean else "Cosine",
         "best_x": int(best_x),
         "best_y": int(best_y),
         "template_hw": [int(th), int(tw)],
+        "max_corr": round(max_corr, 4),
         "max_cosine_corr": round(max_corr, 4),
         "threshold": float(min_corr_threshold),
         "accepted": bool(max_corr >= min_corr_threshold),
         "corr_map": corr_map,
     }
+
+
+def zncc_template_matching_whitebox(
+    gray: np.ndarray,
+    template: np.ndarray,
+    stride: int = 2,
+    min_corr_threshold: float = 0.85,
+) -> dict[str, Any]:
+    """Zero-Mean Normalized Cross-Correlation (ZNCC) wrapper."""
+    return cosine_template_matching_whitebox(
+        gray, template, stride=stride, min_corr_threshold=min_corr_threshold, zero_mean=True
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -372,15 +415,26 @@ def run_module4(
                         "mse": round(mse, 2), "psnr_db": round(psnr, 2), "ssim": round(ssim, 4), "time_ms": round(dt_ms, 2),
                     })
 
-    # Template Matching
+    # Template Matching: run BOTH raw Cosine (syllabus) and ZNCC (zero-mean structural improvement)
     if template_path is None:
         template_path = Path(__file__).resolve().parents[1] / "data" / "template.png"
     tpl_gray = cv2.imread(str(template_path), cv2.IMREAD_GRAYSCALE)
     if tpl_gray is not None:
-        tm_res = cosine_template_matching_whitebox(clean_out, tpl_gray, stride=4, min_corr_threshold=0.85)
-        tm_summary = {k: v for k, v in tm_res.items() if k != "corr_map"}
+        tm_cos = cosine_template_matching_whitebox(clean_out, tpl_gray, stride=4, min_corr_threshold=0.85, zero_mean=False)
+        tm_zncc = zncc_template_matching_whitebox(clean_out, tpl_gray, stride=4, min_corr_threshold=0.85)
+        tm_summary = {
+            "cosine_baseline": {k: v for k, v in tm_cos.items() if k != "corr_map"},
+            "zncc_improved": {k: v for k, v in tm_zncc.items() if k != "corr_map"},
+            # Top-level convenience fields point to ZNCC
+            "status": tm_zncc["status"],
+            "best_x": tm_zncc["best_x"],
+            "best_y": tm_zncc["best_y"],
+            "max_cosine_corr": tm_cos["max_corr"],
+            "max_zncc_corr": tm_zncc["max_corr"],
+            "accepted": tm_zncc["accepted"],
+        }
     else:
-        tm_summary = {"error": f"Template not found: {template_path}"}
+        tm_summary = {"status": "TEMPLATE_NOT_FOUND", "error": f"Template not found: {template_path}", "accepted": False}
 
     payload = {
         "module": "M04_Spatial_Filtering_and_Template_Matching",

@@ -1,0 +1,70 @@
+{
+  "module": "M07_Lossless_Compression",
+  "best_grayscale_codec": "Huffman",
+  "all_lossless_verified": true,
+  "compression_results": {
+    "roi_mask_rle_row": {
+      "codec": "RLE_Row",
+      "orig_bytes": 50176,
+      "comp_bytes": 140,
+      "Cr": 358.4,
+      "Dr_pct": 99.72,
+      "encode_ms": 0.17,
+      "decode_ms": 0.13,
+      "lossless_exact": true
+    },
+    "roi_mask_rle_col": {
+      "codec": "RLE_Col",
+      "orig_bytes": 50176,
+      "comp_bytes": 116,
+      "Cr": 432.552,
+      "Dr_pct": 99.77,
+      "encode_ms": 0.18,
+      "decode_ms": 0.09,
+      "lossless_exact": true
+    },
+    "edge_map_rle_row": {
+      "codec": "RLE_Row",
+      "orig_bytes": 50176,
+      "comp_bytes": 13280,
+      "Cr": 3.778,
+      "Dr_pct": 73.53,
+      "encode_ms": 2.1,
+      "decode_ms": 4.54,
+      "lossless_exact": true
+    },
+    "edge_map_rle_col": {
+      "codec": "RLE_Col",
+      "orig_bytes": 50176,
+      "comp_bytes": 12494,
+      "Cr": 4.016,
+      "Dr_pct": 75.1,
+      "encode_ms": 1.94,
+      "decode_ms": 4.03,
+      "lossless_exact": true
+    },
+    "sharpened_huffman": {
+      "codec": "Huffman",
+      "orig_bytes": 50176,
+      "comp_bytes": 48541,
+      "Cr": 1.034,
+      "Dr_pct": 3.26,
+      "encode_ms": 24.38,
+      "decode_ms": 53.1,
+      "lossless_exact": true
+    },
+    "sharpened_lzw": {
+      "codec": "LZW",
+      "orig_bytes": 50176,
+      "comp_bytes": 54270,
+      "Cr": 0.925,
+      "Dr_pct": -8.16,
+      "encode_ms": 38.47,
+      "decode_ms": 17.3,
+      "lossless_exact": true
+    }
+  },
+  "artifacts": {
+    "archive_bin": "07_archive.bin"
+  }
+}

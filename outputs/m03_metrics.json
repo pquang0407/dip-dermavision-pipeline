@@ -3,6 +3,7 @@
   "selected_method": "masked_matching",
   "params": {
     "ref_image": "golden_ref.png",
+    "matching_rule": "textbook",
     "clahe_clip_limit": 2.0,
     "clahe_tile_size": 8,
     "local_window": 15
@@ -21,7 +22,8 @@
       "dark_pixel_pct": 3.99,
       "bright_pixel_pct": 4.83,
       "saturated_pixel_pct": 4.35,
-      "lesion_skin_contrast": 88.8
+      "lesion_skin_contrast": 88.8,
+      "D_CDF_vs_ref": 0.06542
     },
     "global_he": {
       "mu": 221.0721,
@@ -36,7 +38,8 @@
       "dark_pixel_pct": 0.0,
       "bright_pixel_pct": 22.39,
       "saturated_pixel_pct": 2.34,
-      "lesion_skin_contrast": 27.22
+      "lesion_skin_contrast": 27.22,
+      "D_CDF_vs_ref": 0.3307
     },
     "masked_he": {
       "mu": 129.0629,
@@ -51,52 +54,72 @@
       "dark_pixel_pct": 5.11,
       "bright_pixel_pct": 6.47,
       "saturated_pixel_pct": 2.34,
-      "lesion_skin_contrast": 101.01
+      "lesion_skin_contrast": 101.01,
+      "D_CDF_vs_ref": 0.09932
     },
     "hist_matching": {
-      "mu": 193.2514,
-      "mu_norm": 0.7578,
-      "sigma2": 191.5778,
-      "sigma2_norm": 0.0029,
-      "sigma": 13.8412,
-      "entropy_E": 5.4155,
-      "G_textbook": 0.015176,
-      "G_sobel": 24.3069,
-      "sharpness_G": 0.015176,
+      "mu": 193.0843,
+      "mu_norm": 0.7572,
+      "sigma2": 162.6207,
+      "sigma2_norm": 0.0025,
+      "sigma": 12.7523,
+      "entropy_E": 5.289,
+      "G_textbook": 0.013888,
+      "G_sobel": 22.2398,
+      "sharpness_G": 0.013888,
       "dark_pixel_pct": 0.0,
       "bright_pixel_pct": 0.0,
       "saturated_pixel_pct": 0.0,
-      "lesion_skin_contrast": 16.77
+      "lesion_skin_contrast": 16.33,
+      "D_CDF_vs_ref": 0.22141
     },
     "masked_matching": {
-      "mu": 137.5049,
-      "mu_norm": 0.5392,
-      "sigma2": 2097.1163,
-      "sigma2_norm": 0.0323,
-      "sigma": 45.7943,
-      "entropy_E": 6.4094,
-      "G_textbook": 0.04874,
-      "G_sobel": 78.1235,
-      "sharpness_G": 0.04874,
+      "mu": 137.3059,
+      "mu_norm": 0.5385,
+      "sigma2": 2035.3359,
+      "sigma2_norm": 0.0313,
+      "sigma": 45.1147,
+      "entropy_E": 6.3712,
+      "G_textbook": 0.047584,
+      "G_sobel": 76.2625,
+      "sharpness_G": 0.047584,
       "dark_pixel_pct": 0.0,
       "bright_pixel_pct": 0.0,
       "saturated_pixel_pct": 0.0,
-      "lesion_skin_contrast": 61.49
+      "lesion_skin_contrast": 61.12,
+      "D_CDF_vs_ref": 0.00383
     },
     "local_stat": {
-      "mu": 139.5717,
-      "mu_norm": 0.5473,
-      "sigma2": 4036.5134,
-      "sigma2_norm": 0.0621,
-      "sigma": 63.5336,
-      "entropy_E": 6.5992,
-      "G_textbook": 0.078415,
-      "G_sobel": 123.8066,
-      "sharpness_G": 0.078415,
+      "mu": 139.7421,
+      "mu_norm": 0.548,
+      "sigma2": 4020.0145,
+      "sigma2_norm": 0.0618,
+      "sigma": 63.4036,
+      "entropy_E": 6.6007,
+      "G_textbook": 0.078596,
+      "G_sobel": 123.8772,
+      "sharpness_G": 0.078596,
       "dark_pixel_pct": 3.32,
       "bright_pixel_pct": 4.91,
       "saturated_pixel_pct": 4.39,
-      "lesion_skin_contrast": 77.49
+      "lesion_skin_contrast": 77.19,
+      "D_CDF_vs_ref": 0.06231
+    },
+    "masked_matching_local": {
+      "mu": 144.9897,
+      "mu_norm": 0.5686,
+      "sigma2": 1561.5043,
+      "sigma2_norm": 0.024,
+      "sigma": 39.5159,
+      "entropy_E": 6.4601,
+      "G_textbook": 0.054325,
+      "G_sobel": 85.9944,
+      "sharpness_G": 0.054325,
+      "dark_pixel_pct": 0.0,
+      "bright_pixel_pct": 0.03,
+      "saturated_pixel_pct": 0.02,
+      "lesion_skin_contrast": 44.34,
+      "D_CDF_vs_ref": 0.03352
     },
     "clahe": {
       "mu": 138.3059,
@@ -111,23 +134,25 @@
       "dark_pixel_pct": 3.34,
       "bright_pixel_pct": 5.44,
       "saturated_pixel_pct": 2.34,
-      "lesion_skin_contrast": 84.71
+      "lesion_skin_contrast": 84.71,
+      "D_CDF_vs_ref": 0.06775
     }
   },
   "metrics_selected": {
-    "mu": 137.5049,
-    "mu_norm": 0.5392,
-    "sigma2": 2097.1163,
-    "sigma2_norm": 0.0323,
-    "sigma": 45.7943,
-    "entropy_E": 6.4094,
-    "G_textbook": 0.04874,
-    "G_sobel": 78.1235,
-    "sharpness_G": 0.04874,
+    "mu": 137.3059,
+    "mu_norm": 0.5385,
+    "sigma2": 2035.3359,
+    "sigma2_norm": 0.0313,
+    "sigma": 45.1147,
+    "entropy_E": 6.3712,
+    "G_textbook": 0.047584,
+    "G_sobel": 76.2625,
+    "sharpness_G": 0.047584,
     "dark_pixel_pct": 0.0,
     "bright_pixel_pct": 0.0,
     "saturated_pixel_pct": 0.0,
-    "lesion_skin_contrast": 61.49
+    "lesion_skin_contrast": 61.12,
+    "D_CDF_vs_ref": 0.00383
   },
   "artifacts": {
     "norm_local_npy": "03_norm_local.npy"

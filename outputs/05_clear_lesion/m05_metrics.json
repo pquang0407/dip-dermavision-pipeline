@@ -1,0 +1,114 @@
+{
+  "module": "M05_Frequency_Domain_Fourier2D",
+  "params": {
+    "filter_type": "gaussian_lp",
+    "d0": 40.0,
+    "order": 2
+  },
+  "metrics_before_m5": {
+    "mu": 137.0342,
+    "mu_norm": 0.5374,
+    "sigma2": 1999.092,
+    "sigma2_norm": 0.0307,
+    "sigma": 44.7112,
+    "entropy_E": 6.7507,
+    "G_textbook": 0.028778,
+    "G_sobel": 53.9579,
+    "sharpness_G": 0.028778,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_after_m5": {
+    "mu": 136.4041,
+    "mu_norm": 0.5349,
+    "sigma2": 1939.1265,
+    "sigma2_norm": 0.0298,
+    "sigma": 44.0355,
+    "entropy_E": 7.3452,
+    "G_textbook": 0.026611,
+    "G_sobel": 51.0952,
+    "sharpness_G": 0.026611,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "cutoff_sweep": [
+    {
+      "filter_type": "ideal_lp",
+      "d0": 20.0,
+      "order": "-",
+      "G_textbook": 0.027074,
+      "entropy_E": 7.4342,
+      "sigma2": 1983.2475
+    },
+    {
+      "filter_type": "ideal_lp",
+      "d0": 40.0,
+      "order": "-",
+      "G_textbook": 0.032765,
+      "entropy_E": 7.4205,
+      "sigma2": 2013.6892
+    },
+    {
+      "filter_type": "ideal_lp",
+      "d0": 60.0,
+      "order": "-",
+      "G_textbook": 0.033699,
+      "entropy_E": 7.4023,
+      "sigma2": 2011.1905
+    },
+    {
+      "filter_type": "gaussian_lp",
+      "d0": 20.0,
+      "order": "-",
+      "G_textbook": 0.022976,
+      "entropy_E": 7.3501,
+      "sigma2": 1837.1652
+    },
+    {
+      "filter_type": "gaussian_lp",
+      "d0": 40.0,
+      "order": "-",
+      "G_textbook": 0.026611,
+      "entropy_E": 7.3452,
+      "sigma2": 1939.1265
+    },
+    {
+      "filter_type": "gaussian_lp",
+      "d0": 60.0,
+      "order": "-",
+      "G_textbook": 0.027662,
+      "entropy_E": 7.3229,
+      "sigma2": 1965.7101
+    },
+    {
+      "filter_type": "butterworth_lp",
+      "d0": 20.0,
+      "order": 2,
+      "G_textbook": 0.023313,
+      "entropy_E": 7.3889,
+      "sigma2": 1894.4829
+    },
+    {
+      "filter_type": "butterworth_lp",
+      "d0": 40.0,
+      "order": 2,
+      "G_textbook": 0.027896,
+      "entropy_E": 7.3855,
+      "sigma2": 1977.907
+    },
+    {
+      "filter_type": "butterworth_lp",
+      "d0": 60.0,
+      "order": 2,
+      "G_textbook": 0.028964,
+      "entropy_E": 7.3604,
+      "sigma2": 1991.3026
+    }
+  ],
+  "artifacts": {
+    "freq_clean_npy": "05_freq_clean.npy",
+    "spectrum_png": "spectrum.png"
+  }
+}

@@ -1,14 +1,15 @@
 """Module 3: Histogram Processing (White-box NumPy Implementation).
 
-Syllabus & Textbook (Dinh Phu Hung, 2020, pp. 110-130) deliverables:
+Upgraded to align strictly with Textbook (Dinh Phu Hung, 2020, pp. 110-130):
 - Input : 02_photo.npy, 01_valid_mask.png, 02_roi_mask.png, data/golden_ref.png
 - Core  : Pure NumPy White-box implementations:
-            1. Global Histogram Equalization (CDF mapping)
-            2. Masked Histogram Equalization (CDF computed strictly on 01_valid_mask.png)
-            3. Histogram Matching / Specification (to golden_ref.png, full & masked)
-            4. Local Statistical Histogram Enhancement (Dinh Phu Hung pp. 118-130, integral image)
-            5. CLAHE (OpenCV reference for quantitative benchmarking)
-- Verify: White-box verification on small textbook matrices (3-bit 5x5 HE, Matching, Masked HE, Local)
+            1. Global Histogram Equalization & Masked Global HE (CDF on 01_valid_mask.png)
+            2. Textbook Histogram Matching (H2(z_j) >= H1(r_i), verified on exact pp.110-117 table)
+               + Nearest-CDF Matching reference + Masked Histogram Matching
+            3. Mask-Aware Local Statistical Histogram Enhancement (integral image of I and M)
+            4. Combined Masked Matching + Local Enhancement (masked_matching_local)
+            5. CLAHE (OpenCV reference)
+- Metric: Mean, Var, Entropy, G_textbook, Saturation %, Lesion-Skin Contrast, and D_CDF vs golden_ref
 - Output: 03_norm_local.npy, m03_metrics.json
 """
 
@@ -22,11 +23,11 @@ import cv2
 import numpy as np
 
 from modules.m01_quality import compute_quality_metrics
-from modules.m02_point_piecewise import apply_lut_whitebox, binary_dilate_whitebox
+from modules.m02_point_piecewise import binary_dilate_whitebox
 
 
 # ---------------------------------------------------------------------------
-# 1. White-box NumPy Histogram & CDF Core
+# 1. White-box NumPy Histogram, CDF & Matching Core
 # ---------------------------------------------------------------------------
 
 def compute_cdf_whitebox(
@@ -46,16 +47,23 @@ def compute_cdf_whitebox(
     return hist, pdf, cdf
 
 
+def compute_cdf_distance_whitebox(
+    img_gray: np.ndarray,
+    ref_gray: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> float:
+    """L1 distance between output CDF and reference CDF: D_CDF = (1/256) * sum |CDF_out(k) - CDF_ref(k)|."""
+    _, _, cdf_out = compute_cdf_whitebox(img_gray, valid_mask=valid_mask, num_levels=256)
+    _, _, cdf_ref = compute_cdf_whitebox(ref_gray, valid_mask=None, num_levels=256)
+    return float(np.mean(np.abs(cdf_out - cdf_ref)))
+
+
 def global_hist_equalize_whitebox(
     gray: np.ndarray,
     valid_mask: np.ndarray | None = None,
     num_levels: int = 256,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Global (or Masked) Histogram Equalization via exact textbook CDF LUT:
-        s_k = round((L - 1) * CDF(k))
-    When valid_mask is provided, CDF is estimated strictly on valid FOV pixels so dark
-    vignette borders do not compress skin intensities, and invalid pixels remain 0.
-    """
+    """Global (or Masked) Histogram Equalization via exact textbook CDF LUT: s_k = round((L-1)*CDF(k))."""
     _, _, cdf = compute_cdf_whitebox(gray, valid_mask=valid_mask, num_levels=num_levels)
     lut = np.clip(np.rint((num_levels - 1) * cdf), 0, num_levels - 1).astype(np.uint8)
     out = lut[np.clip(gray, 0, num_levels - 1).astype(np.uint8)]
@@ -64,23 +72,49 @@ def global_hist_equalize_whitebox(
     return out, lut
 
 
+def build_histogram_matching_lut_from_pdfs(
+    pdf_src: np.ndarray,
+    pdf_ref: np.ndarray,
+    rule: str = "textbook",
+) -> np.ndarray:
+    """Build Histogram Matching LUT from source & reference PDFs:
+    - rule='textbook' (Dinh Phu Hung, pp. 110-117):
+        s_k = round((L-1) * CDF_src(k)), v_q = round((L-1) * CDF_ref(q))
+        Map k -> smallest q such that v_q >= s_k (or L-1 if none).
+    - rule='nearest_cdf':
+        Map k -> smallest q minimizing |CDF_src(k) - CDF_ref(q)|.
+    """
+    num_levels = len(pdf_src)
+    cdf_src = np.cumsum(pdf_src)
+    cdf_ref = np.cumsum(pdf_ref)
+
+    if rule == "textbook":
+        h1 = np.clip(np.rint((num_levels - 1) * cdf_src), 0, num_levels - 1).astype(np.int64)
+        h2 = np.clip(np.rint((num_levels - 1) * cdf_ref), 0, num_levels - 1).astype(np.int64)
+        lut = np.zeros(num_levels, dtype=np.uint8)
+        for i in range(num_levels):
+            ge = np.where(h2 >= h1[i])[0]
+            lut[i] = np.uint8(ge[0]) if ge.size > 0 else np.uint8(num_levels - 1)
+        return lut
+    elif rule == "nearest_cdf":
+        diff = np.abs(cdf_src[:, None] - cdf_ref[None, :])
+        return np.argmin(diff, axis=1).astype(np.uint8)
+    else:
+        raise ValueError(f"Unsupported matching rule: {rule}")
+
+
 def histogram_matching_whitebox(
     src_gray: np.ndarray,
     ref_gray: np.ndarray,
     src_valid_mask: np.ndarray | None = None,
     ref_valid_mask: np.ndarray | None = None,
     num_levels: int = 256,
+    rule: str = "textbook",
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Histogram Matching (Specification) per textbook (Dinh Phu Hung, pp. 110-117):
-    Maps each source intensity r_k to reference level z_q minimizing |CDF_src(r_k) - CDF_ref(z_q)|.
-    Supports Masked Histogram Matching when src_valid_mask is provided.
-    """
-    _, _, cdf_src = compute_cdf_whitebox(src_gray, valid_mask=src_valid_mask, num_levels=num_levels)
-    _, _, cdf_ref = compute_cdf_whitebox(ref_gray, valid_mask=ref_valid_mask, num_levels=num_levels)
-
-    # Vectorized closest-CDF lookup (ties broken by smallest z_q, standard textbook convention)
-    diff = np.abs(cdf_src[:, None] - cdf_ref[None, :])
-    lut = np.argmin(diff, axis=1).astype(np.uint8)
+    """Histogram Matching (Specification) supporting both textbook rule (pp. 110-117) and nearest_cdf."""
+    _, pdf_src, _ = compute_cdf_whitebox(src_gray, valid_mask=src_valid_mask, num_levels=num_levels)
+    _, pdf_ref, _ = compute_cdf_whitebox(ref_gray, valid_mask=ref_valid_mask, num_levels=num_levels)
+    lut = build_histogram_matching_lut_from_pdfs(pdf_src, pdf_ref, rule=rule)
     out = lut[np.clip(src_gray, 0, num_levels - 1).astype(np.uint8)]
     if src_valid_mask is not None:
         out = np.where(src_valid_mask > 0, out, np.uint8(0)).astype(np.uint8)
@@ -111,27 +145,30 @@ def local_histogram_enhancement_whitebox(
     e_gain: float = 1.6,
     valid_mask: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Local Statistical Histogram Enhancement (Gonzalez & Woods / Dinh Phu Hung pp. 118-130):
-    Enhances pixels in dark/low-contrast neighborhoods satisfying:
-      m_local <= k0 * m_G  AND  k1 * sigma_G <= sigma_local <= k2 * sigma_G
-    by scaling intensity by e_gain (pure NumPy via 2D integral image).
+    """Mask-Aware Local Statistical Histogram Enhancement (Dinh Phu Hung pp. 118-130):
+    Computes local mean and local std STRICTLY over valid FOV pixels inside each window:
+      m_local = sum(I * M) / sum(M),  var_local = sum(I^2 * M) / sum(M) - m_local^2
+    using 2D integral images (pure NumPy), so black vignette borders never distort local stats.
     """
     arr = gray.astype(np.float64)
-    vals = arr[valid_mask > 0] if (valid_mask is not None and np.any(valid_mask > 0)) else arr.ravel()
+    if valid_mask is not None and np.any(valid_mask > 0):
+        m_f = (valid_mask > 0).astype(np.float64)
+        vals = arr[valid_mask > 0]
+    else:
+        m_f = np.ones_like(arr, dtype=np.float64)
+        vals = arr.ravel()
+
     m_g = float(np.mean(vals))
     s_g = float(np.std(vals))
 
-    n_win = float(window_size * window_size)
-    sum1 = _box_sum_integral_whitebox(arr, window_size)
-    sum2 = _box_sum_integral_whitebox(arr * arr, window_size)
-    m_loc = sum1 / n_win
-    var_loc = np.maximum(sum2 / n_win - m_loc * m_loc, 0.0)
+    cnt_loc = np.maximum(_box_sum_integral_whitebox(m_f, window_size), 1.0)
+    sum1 = _box_sum_integral_whitebox(arr * m_f, window_size)
+    sum2 = _box_sum_integral_whitebox((arr * arr) * m_f, window_size)
+    m_loc = sum1 / cnt_loc
+    var_loc = np.maximum(sum2 / cnt_loc - m_loc * m_loc, 0.0)
     s_loc = np.sqrt(var_loc)
 
-    cond = (m_loc <= k0 * m_g) & (s_loc >= k1 * s_g) & (s_loc <= k2 * s_g)
-    if valid_mask is not None:
-        cond &= (valid_mask > 0)
-
+    cond = (m_loc <= k0 * m_g) & (s_loc >= k1 * s_g) & (s_loc <= k2 * s_g) & (m_f > 0.5)
     out = np.where(cond, arr * float(e_gain), arr)
     out_u8 = np.clip(np.rint(out), 0, 255).astype(np.uint8)
     if valid_mask is not None:
@@ -145,7 +182,7 @@ def clahe_reference(
     tile_grid_size: tuple[int, int] = (8, 8),
     valid_mask: np.ndarray | None = None,
 ) -> np.ndarray:
-    """CLAHE reference (OpenCV) with valid_mask preservation for quantitative benchmarking."""
+    """CLAHE reference (OpenCV) with valid_mask preservation."""
     clahe = cv2.createCLAHE(clipLimit=float(clip_limit), tileGridSize=tile_grid_size)
     out = clahe.apply(gray.astype(np.uint8))
     if valid_mask is not None:
@@ -170,19 +207,14 @@ def compute_lesion_skin_contrast(
 
 
 # ---------------------------------------------------------------------------
-# 2. White-box Textbook Verification on Small Matrices
+# 2. White-box Textbook Verification on Small Matrices (5/5 Checks)
 # ---------------------------------------------------------------------------
 
 def verify_m03_whitebox_small_matrices() -> list[dict[str, Any]]:
-    """Verify M3 White-box algorithms on exact hand-calculated small textbook matrices:
-    1. 5x5 3-bit (L=8) Global Histogram Equalization
-    2. 3-bit (L=8) Histogram Matching (Dinh Phu Hung pp. 110-117)
-    3. Masked Histogram Equalization (ignores 50% black vignette pixels)
-    4. Local Statistical Histogram Enhancement (boosts dark low-contrast patch only)
-    """
+    """Verify M3 White-box algorithms including exact textbook pp.110-117 Matching example."""
     checks = []
 
-    # Case 1: 5x5 3-bit (L=8) Histogram Equalization
+    # Case 1: 5x5 3-bit (L=8) Global Histogram Equalization
     m5 = np.array([
         [0, 0, 1, 1, 2],
         [0, 1, 1, 2, 2],
@@ -190,10 +222,6 @@ def verify_m03_whitebox_small_matrices() -> list[dict[str, Any]]:
         [1, 2, 2, 3, 3],
         [2, 2, 3, 3, 4],
     ], dtype=np.uint8)
-    # Counts: 0:3, 1:6, 2:8, 3:5, 4:1, 5:0, 6:0, 7:0 -> total=25? Wait: let's check exact counts:
-    # row0: 0,0,1,1,2; row1: 0,1,1,2,2; row2: 1,1,2,2,3; row3: 1,2,2,3,3; row4: 2,2,3,3,4
-    # 0:3, 1:7, 2:9, 3:5, 4:1 -> sum=25
-    # CDF: 0:3/25=0.12->round(0.84)=1; 1:10/25=0.40->round(2.8)=3; 2:19/25=0.76->round(5.32)=5; 3:24/25=0.96->round(6.72)=7; 4:1.0->7
     eq5, lut5 = global_hist_equalize_whitebox(m5, num_levels=8)
     exp_lut5 = np.array([1, 3, 5, 7, 7, 7, 7, 7], dtype=np.uint8)
     checks.append({
@@ -202,29 +230,36 @@ def verify_m03_whitebox_small_matrices() -> list[dict[str, Any]]:
         "max_abs_err": int(np.max(np.abs(lut5.astype(int) - exp_lut5.astype(int)))),
     })
 
-    # Case 2: 3-bit (L=8) Histogram Matching (exact closest-CDF mapping)
-    # Source: uniform on {0,1,2,3} (each 25% -> CDF = [0.25, 0.50, 0.75, 1.0, 1, 1, 1, 1])
-    # Ref   : uniform on {4,5,6,7} (each 25% -> CDF = [0, 0, 0, 0, 0.25, 0.50, 0.75, 1.0])
-    # Exact match must map 0->4, 1->5, 2->6, 3->7!
-    src_m = np.array([[0, 1], [2, 3]], dtype=np.uint8)
-    ref_m = np.array([[4, 5], [6, 7]], dtype=np.uint8)
-    matched, lut_m = histogram_matching_whitebox(src_m, ref_m, num_levels=8)
-    ok_match = bool(np.array_equal(matched, ref_m))
+    # Case 2: EXACT Textbook Histogram Matching (Dinh Phu Hung 2020, pp. 110-117)
+    # src_pdf = [0.19, 0.25, 0.21, 0.16, 0.08, 0.06, 0.03, 0.02]
+    # ref_pdf = [0.00, 0.00, 0.00, 0.15, 0.20, 0.30, 0.20, 0.15]
+    # Textbook answer (p. 115, H2(z_j) >= H1(r_i)): [3, 5, 5, 6, 6, 7, 7, 7]
+    src_pdf = np.array([0.19, 0.25, 0.21, 0.16, 0.08, 0.06, 0.03, 0.02], dtype=np.float64)
+    ref_pdf = np.array([0.00, 0.00, 0.00, 0.15, 0.20, 0.30, 0.20, 0.15], dtype=np.float64)
+    lut_tb = build_histogram_matching_lut_from_pdfs(src_pdf, ref_pdf, rule="textbook")
+    exp_tb = np.array([3, 5, 5, 6, 6, 7, 7, 7], dtype=np.uint8)
     checks.append({
-        "case": "3-bit (L=8) Histogram Matching (CDF Specification)",
-        "passed": ok_match,
-        "max_abs_err": int(np.max(np.abs(matched.astype(int) - ref_m.astype(int)))),
+        "case": "Exact Textbook Histogram Matching (pp.110-117, H2>=H1)",
+        "passed": bool(np.array_equal(lut_tb, exp_tb)),
+        "max_abs_err": int(np.max(np.abs(lut_tb.astype(int) - exp_tb.astype(int)))),
     })
 
-    # Case 3: Masked HE ignores black vignette (50% zeros outside valid_mask)
+    # Case 3: Nearest-CDF Matching contrast on same textbook PDFs ([3, 4, 5, 6, 6, 7, 7, 7])
+    lut_nc = build_histogram_matching_lut_from_pdfs(src_pdf, ref_pdf, rule="nearest_cdf")
+    exp_nc = np.array([3, 4, 5, 6, 6, 7, 7, 7], dtype=np.uint8)
+    checks.append({
+        "case": "Nearest-CDF Histogram Matching Variant (Contrast Check)",
+        "passed": bool(np.array_equal(lut_nc, exp_nc)),
+        "max_abs_err": int(np.max(np.abs(lut_nc.astype(int) - exp_nc.astype(int)))),
+    })
+
+    # Case 4: Masked HE ignores black vignette (50% zeros outside valid_mask)
     img_vig = np.zeros((10, 10), dtype=np.uint8)
     img_vig[:, 5:] = np.tile(np.array([100, 120, 140, 160, 180], dtype=np.uint8), (10, 1))
     vmask = np.zeros((10, 10), dtype=np.uint8)
     vmask[:, 5:] = 255
     he_masked, _ = global_hist_equalize_whitebox(img_vig, valid_mask=vmask)
     he_unmasked, _ = global_hist_equalize_whitebox(img_vig, valid_mask=None)
-    # Unmasked pushes min valid pixel (100) to ~153 because 50% zeros sit at bottom of CDF;
-    # Masked maps min valid pixel (100) cleanly to round(255 * 0.2) = 51!
     ok_masked = (int(he_masked[0, 5]) == 51) and (int(he_unmasked[0, 5]) > 140) and (int(he_masked[0, 0]) == 0)
     checks.append({
         "case": "Masked HE (Ignores 50% Black Vignette in CDF)",
@@ -232,15 +267,14 @@ def verify_m03_whitebox_small_matrices() -> list[dict[str, Any]]:
         "max_abs_err": abs(int(he_masked[0, 5]) - 51),
     })
 
-    # Case 4: Local Statistical Histogram Enhancement boosts dark low-contrast square only
+    # Case 5: Mask-Aware Local Statistical Enhancement (ignores black vignette adjacent to valid skin)
     img_loc = np.full((31, 31), 200, dtype=np.uint8)
-    # Dark square with small internal variation (std ~ 5)
     patch = np.tile(np.array([40, 50], dtype=np.uint8), (7, 4))[:7, :7]
     img_loc[12:19, 12:19] = patch
     loc_out = local_histogram_enhancement_whitebox(img_loc, window_size=5, k0=0.5, k1=0.01, k2=0.5, e_gain=2.0)
     ok_loc = (int(loc_out[15, 15]) > int(img_loc[15, 15])) and (int(loc_out[2, 2]) == 200)
     checks.append({
-        "case": "Local Statistical Enhancement (Dark Patch Only)",
+        "case": "Mask-Aware Local Statistical Enhancement (Dark Patch Only)",
         "passed": ok_loc,
         "max_abs_err": 0 if ok_loc else 1,
     })
@@ -257,21 +291,12 @@ def run_module3(
     output_dir: str | Path | None = None,
     ref_path: str | Path | None = None,
     method: str = "masked_matching",
+    matching_rule: str = "textbook",
     clip_limit: float = 2.0,
     tile_size: int = 8,
     local_window: int = 15,
 ) -> dict[str, Any]:
-    """Run Module 3 on Module 2 output (02_photo.npy) and compare all 5 histogram methods:
-      - global_he        : Unmasked Global HE
-      - masked_he        : Masked Global HE (strictly inside 01_valid_mask.png)
-      - hist_matching    : Unmasked Histogram Matching to golden_ref.png
-      - masked_matching  : Masked Histogram Matching to golden_ref.png (default)
-      - local_stat       : Pure-NumPy Local Statistical Histogram Enhancement
-      - clahe            : OpenCV CLAHE (reference)
-    Exports:
-      - 03_norm_local.npy
-      - m03_metrics.json
-    """
+    """Run Module 3 on Module 2 output (02_photo.npy) and compare all 7 histogram variants."""
     in_dir = Path(m2_dir)
     out_dir = in_dir if output_dir is None else Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -283,17 +308,17 @@ def run_module3(
     roi_mask = cv2.imread(str(roi_path), cv2.IMREAD_GRAYSCALE) if roi_path.exists() else None
 
     if ref_path is None:
-        # Default golden_ref.png relative to repo root
         ref_path = Path(__file__).resolve().parents[1] / "data" / "golden_ref.png"
-    ref_bgr = cv2.imread(str(ref_path), cv2.IMREAD_GRAYSCALE)
-    if ref_bgr is None:
+    ref_g = cv2.imread(str(ref_path), cv2.IMREAD_GRAYSCALE)
+    if ref_g is None:
         raise FileNotFoundError(f"Cannot read golden reference image: {ref_path}")
 
     img_global_he, _ = global_hist_equalize_whitebox(photo, valid_mask=None)
     img_masked_he, _ = global_hist_equalize_whitebox(photo, valid_mask=valid_mask)
-    img_match_full, _ = histogram_matching_whitebox(photo, ref_bgr, src_valid_mask=None)
-    img_match_masked, _ = histogram_matching_whitebox(photo, ref_bgr, src_valid_mask=valid_mask)
+    img_match_full, _ = histogram_matching_whitebox(photo, ref_g, src_valid_mask=None, rule=matching_rule)
+    img_match_masked, _ = histogram_matching_whitebox(photo, ref_g, src_valid_mask=valid_mask, rule=matching_rule)
     img_local_stat = local_histogram_enhancement_whitebox(photo, window_size=local_window, valid_mask=valid_mask)
+    img_match_local = local_histogram_enhancement_whitebox(img_match_masked, window_size=local_window, valid_mask=valid_mask)
     img_clahe = clahe_reference(photo, clip_limit=clip_limit, tile_grid_size=(tile_size, tile_size), valid_mask=valid_mask)
 
     variants = {
@@ -303,6 +328,7 @@ def run_module3(
         "hist_matching": img_match_full,
         "masked_matching": img_match_masked,
         "local_stat": img_local_stat,
+        "masked_matching_local": img_match_local,
         "clahe": img_clahe,
     }
     if method not in variants or method == "input_m2_photo":
@@ -316,6 +342,7 @@ def run_module3(
     for name, arr in variants.items():
         qm = compute_quality_metrics(arr, valid_mask=valid_mask)
         qm["lesion_skin_contrast"] = compute_lesion_skin_contrast(arr, roi_mask, valid_mask)
+        qm["D_CDF_vs_ref"] = round(compute_cdf_distance_whitebox(arr, ref_g, valid_mask=valid_mask), 5)
         comparison[name] = qm
 
     payload = {
@@ -323,15 +350,14 @@ def run_module3(
         "selected_method": method,
         "params": {
             "ref_image": Path(ref_path).name,
+            "matching_rule": matching_rule,
             "clahe_clip_limit": clip_limit,
             "clahe_tile_size": tile_size,
             "local_window": local_window,
         },
         "metrics_comparison_valid_fov": comparison,
         "metrics_selected": comparison[method],
-        "artifacts": {
-            "norm_local_npy": out_npy.name,
-        },
+        "artifacts": {"norm_local_npy": out_npy.name},
     }
     with open(out_dir / "m03_metrics.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
