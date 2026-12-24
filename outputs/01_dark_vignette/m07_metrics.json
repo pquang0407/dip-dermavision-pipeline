@@ -2,45 +2,52 @@
   "module": "M07_Lossless_Compression",
   "best_grayscale_codec": "LZW",
   "all_lossless_verified": true,
+  "disk_archive_verified": true,
+  "bundle_archive_stats": {
+    "orig_total_bytes_uint8": 150528,
+    "archive_bytes": 25285,
+    "bundle_Cr": 5.953,
+    "bundle_Dr_pct": 83.2
+  },
   "compression_results": {
     "roi_mask_rle_row": {
       "codec": "RLE_Row",
       "orig_bytes": 50176,
-      "comp_bytes": 806,
-      "Cr": 62.253,
-      "Dr_pct": 98.39,
-      "encode_ms": 0.5,
-      "decode_ms": 0.35,
+      "comp_bytes": 920,
+      "Cr": 54.539,
+      "Dr_pct": 98.17,
+      "encode_ms": 0.48,
+      "decode_ms": 0.43,
       "lossless_exact": true
     },
     "roi_mask_rle_col": {
       "codec": "RLE_Col",
       "orig_bytes": 50176,
-      "comp_bytes": 860,
-      "Cr": 58.344,
-      "Dr_pct": 98.29,
-      "encode_ms": 0.21,
-      "decode_ms": 0.3,
+      "comp_bytes": 986,
+      "Cr": 50.888,
+      "Dr_pct": 98.03,
+      "encode_ms": 0.42,
+      "decode_ms": 0.46,
       "lossless_exact": true
     },
     "edge_map_rle_row": {
       "codec": "RLE_Row",
       "orig_bytes": 50176,
-      "comp_bytes": 3644,
-      "Cr": 13.769,
-      "Dr_pct": 92.74,
-      "encode_ms": 0.66,
-      "decode_ms": 1.26,
+      "comp_bytes": 5378,
+      "Cr": 9.33,
+      "Dr_pct": 89.28,
+      "encode_ms": 1.34,
+      "decode_ms": 2.56,
       "lossless_exact": true
     },
     "edge_map_rle_col": {
       "codec": "RLE_Col",
       "orig_bytes": 50176,
-      "comp_bytes": 3662,
-      "Cr": 13.702,
-      "Dr_pct": 92.7,
-      "encode_ms": 0.66,
-      "decode_ms": 1.27,
+      "comp_bytes": 5648,
+      "Cr": 8.884,
+      "Dr_pct": 88.74,
+      "encode_ms": 1.59,
+      "decode_ms": 2.7,
       "lossless_exact": true
     },
     "sharpened_huffman": {
@@ -49,8 +56,8 @@
       "comp_bytes": 19922,
       "Cr": 2.519,
       "Dr_pct": 60.3,
-      "encode_ms": 14.8,
-      "decode_ms": 23.2,
+      "encode_ms": 21.56,
+      "decode_ms": 25.93,
       "lossless_exact": true
     },
     "sharpened_lzw": {
@@ -59,8 +66,8 @@
       "comp_bytes": 18970,
       "Cr": 2.645,
       "Dr_pct": 62.19,
-      "encode_ms": 18.93,
-      "decode_ms": 4.77,
+      "encode_ms": 30.63,
+      "decode_ms": 7.18,
       "lossless_exact": true
     }
   },

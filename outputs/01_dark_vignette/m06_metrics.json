@@ -55,18 +55,26 @@
       "edge_density_pct": 14.53
     },
     "canny": {
-      "mean_response": 17.87,
-      "edge_density_pct": 7.01
+      "mean_response": 31.02,
+      "edge_density_pct": 12.17
     }
   },
+  "roi_refinement": {
+    "source_used": "M6_canny_refined",
+    "used_m4_zncc_box": false,
+    "dice_m6_vs_m2": 0.8342,
+    "iou_m6_vs_m2": 0.7156
+  },
   "lesion_geometry": {
-    "lesion_area_px": 6193,
-    "lesion_perimeter_px": 546,
-    "circularity_4piA_P2": 0.2611
+    "lesion_area_px": 6979,
+    "lesion_perimeter_px": 606,
+    "circularity_4piA_P2": 0.2388
   },
   "artifacts": {
     "sharpened_npy": "06_sharpened.npy",
     "edges_png": "06_edges.png",
+    "roi_initial_png": "06_roi_initial.png",
+    "roi_refined_png": "06_roi_refined.png",
     "lesion_overlay_png": "06_lesion_overlay.png"
   }
 }

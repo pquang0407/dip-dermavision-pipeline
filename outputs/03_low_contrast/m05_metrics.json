@@ -3,7 +3,8 @@
   "params": {
     "filter_type": "gaussian_lp",
     "d0": 40.0,
-    "order": 2
+    "order": 2,
+    "pad_mode": "reflect"
   },
   "metrics_before_m5": {
     "mu": 139.4694,
@@ -20,91 +21,95 @@
     "saturated_pixel_pct": 0.0
   },
   "metrics_after_m5": {
-    "mu": 138.7229,
-    "mu_norm": 0.544,
-    "sigma2": 1953.2133,
-    "sigma2_norm": 0.03,
-    "sigma": 44.1952,
-    "entropy_E": 7.2751,
-    "G_textbook": 0.026104,
-    "G_sobel": 49.7051,
-    "sharpness_G": 0.026104,
+    "mu": 139.4708,
+    "mu_norm": 0.5469,
+    "sigma2": 1935.9908,
+    "sigma2_norm": 0.0298,
+    "sigma": 43.9999,
+    "entropy_E": 7.2594,
+    "G_textbook": 0.024085,
+    "G_sobel": 47.6029,
+    "sharpness_G": 0.024085,
     "dark_pixel_pct": 0.0,
     "bright_pixel_pct": 0.0,
     "saturated_pixel_pct": 0.0
+  },
+  "padding_comparison": {
+    "zero_pad_G_tb": 0.026104,
+    "reflect_pad_G_tb": 0.024085
   },
   "cutoff_sweep": [
     {
       "filter_type": "ideal_lp",
       "d0": 20.0,
       "order": "-",
-      "G_textbook": 0.027651,
-      "entropy_E": 7.4515,
-      "sigma2": 2013.1501
+      "G_textbook": 0.023632,
+      "entropy_E": 7.4205,
+      "sigma2": 1938.2016
     },
     {
       "filter_type": "ideal_lp",
       "d0": 40.0,
       "order": "-",
-      "G_textbook": 0.031797,
-      "entropy_E": 7.4088,
-      "sigma2": 2028.0886
+      "G_textbook": 0.027414,
+      "entropy_E": 7.3889,
+      "sigma2": 1993.1289
     },
     {
       "filter_type": "ideal_lp",
       "d0": 60.0,
       "order": "-",
-      "G_textbook": 0.033479,
-      "entropy_E": 7.3724,
-      "sigma2": 2025.9447
+      "G_textbook": 0.029074,
+      "entropy_E": 7.3466,
+      "sigma2": 2006.0582
     },
     {
       "filter_type": "gaussian_lp",
       "d0": 20.0,
       "order": "-",
-      "G_textbook": 0.022982,
-      "entropy_E": 7.3339,
-      "sigma2": 1848.6438
+      "G_textbook": 0.02036,
+      "entropy_E": 7.3066,
+      "sigma2": 1801.727
     },
     {
       "filter_type": "gaussian_lp",
       "d0": 40.0,
       "order": "-",
-      "G_textbook": 0.026104,
-      "entropy_E": 7.2751,
-      "sigma2": 1953.2133
+      "G_textbook": 0.024085,
+      "entropy_E": 7.2594,
+      "sigma2": 1935.9908
     },
     {
       "filter_type": "gaussian_lp",
       "d0": 60.0,
       "order": "-",
-      "G_textbook": 0.027053,
-      "entropy_E": 7.152,
-      "sigma2": 1979.1697
+      "G_textbook": 0.025561,
+      "entropy_E": 7.1314,
+      "sigma2": 1973.1165
     },
     {
       "filter_type": "butterworth_lp",
       "d0": 20.0,
       "order": 2,
-      "G_textbook": 0.023563,
-      "entropy_E": 7.3921,
-      "sigma2": 1922.0208
+      "G_textbook": 0.020678,
+      "entropy_E": 7.3638,
+      "sigma2": 1864.6933
     },
     {
       "filter_type": "butterworth_lp",
       "d0": 40.0,
       "order": 2,
-      "G_textbook": 0.027227,
-      "entropy_E": 7.3366,
-      "sigma2": 1994.1546
+      "G_textbook": 0.024717,
+      "entropy_E": 7.3216,
+      "sigma2": 1970.1247
     },
     {
       "filter_type": "butterworth_lp",
       "d0": 60.0,
       "order": 2,
-      "G_textbook": 0.028219,
-      "entropy_E": 7.2508,
-      "sigma2": 2005.0656
+      "G_textbook": 0.026219,
+      "entropy_E": 7.2304,
+      "sigma2": 1993.8498
     }
   ],
   "artifacts": {

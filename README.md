@@ -40,34 +40,35 @@ flowchart LR
 
 ### 2.3. Module 3 — Xử lý Histogram & Masked Histogram (`M3: 5/5 White-box PASS`)
 * Cài đặt đúng quy tắc **Histogram Matching bài giảng (trang 110–117, $H_2(z_j) \ge H_1(r_i)$ → LUT `[3,5,5,6,6,7,7,7]`)** song song với `nearest_cdf`, bổ sung `D_CDF` (khoảng cách L1 giữa 2 CDF), **Masked Global HE**, **Masked Histogram Matching**, **Mask-Aware Local Enhancement** (ảnh tích phân 2D) và đối chứng **CLAHE**.
-* Trên ảnh `01_dark_vignette.jpg`, `Masked Histogram Matching` đưa `mu_valid` về `137.50` (cách `golden_ref` `136.93` chỉ `0.57` mức xám) và giảm mạnh `D_CDF` so với `Global HE` không mặt nạ (`221.07`).
+* Trên ảnh `01_dark_vignette.jpg`, `Masked Histogram Matching` (quy tắc bài giảng `H2 >= H1`) đưa `mu_valid` về **`137.31`** (cách `golden_ref` `136.93` chỉ `0.38` mức xám) và giảm **`94.15%`** khoảng cách `D_CDF` (`0.06542 → 0.00383`), vượt trội so với `Global HE` không mặt nạ (`mu_valid = 221.07`, `D_CDF = 0.33070`).
 
 ![So sánh 6 phương pháp Histogram](outputs/m03_histogram_comparison.png)
 
 ### 2.4. Module 4 — Lọc Không Gian, Tách Gaussian & Cosine vs ZNCC (`M4: 5/5 White-box PASS`)
-* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`):** `3×3` (`1.87×`), `5×5` (`2.14×`), `7×7` (`3.11×`), **`15×15` (`7.13×`, `12.33 ms → 1.73 ms`)**.
-* **Trung bình khử nhiễu trên cả 5 ảnh (`seed = 42`):**
-  * **Salt & Pepper `5%`** (`Noisy: 18.42 dB, SSIM 0.4139`): **Median `3×3`** dẫn đầu áp đảo (`33.62 dB, SSIM 0.9266`, `+15.20 dB`).
-  * **Gaussian $\sigma = 15$** (`Noisy: 24.60 dB, SSIM 0.5459`): **Gaussian `5×5`** dẫn đầu (`30.82 dB, SSIM 0.8519`).
+* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`, `m04_separable_speedup.csv`):** đạt mức tăng tốc thực tế bám sát lý thuyết $C = mn/(m+n)$ (kernel `15×15`: lý thuyết `7.5×`, thực tế **`6.40×–7.13×`** tùy tải CPU).
+* **Trung bình khử nhiễu trên cả 5 ảnh (`seed = 42`, `m04_noise_benchmark_5img_avg.csv`):**
+  * **Salt & Pepper `5%`** (`Noisy: 18.42 dB, SSIM 0.4139`): **Median `3×3`** dẫn đầu áp đảo (`33.99 dB, SSIM 0.9294`, `+15.57 dB`).
+  * **Gaussian $\sigma = 15$** (`Noisy: 24.60 dB, SSIM 0.5459`): **Gaussian `5×5`** dẫn đầu (`30.98 dB, SSIM 0.8534`).
 * **Cosine nguyên bản vs ZNCC:** Cosine nguyên bản cho điểm cao giả trên ảnh không chứa mẫu (`0.936–0.976`) và cả ảnh xám đồng nhất `128` (`0.9929`); **ZNCC** từ chối sạch ảnh đồng nhất (`0.000`) và `4` ảnh khác (`0.251–0.326`), chỉ chấp nhận đúng ảnh `05_clear_lesion` (`0.976` tại `(64, 64)`). Xử lý an toàn ảnh nhỏ hơn template (`80×80` → `TEMPLATE_TOO_LARGE`, không crash).
 
 ![Đối chứng Cosine vs ZNCC](outputs/m04_template_matching.png)
 
 ### 2.5. Module 5 — Lọc Miền Tần Số Fourier 2D (`M5: 4/4 White-box PASS`)
-* Đủ 6 bước lọc tần số (Zero-padding `2M×2N` → Centering $(-1)^{x+y}$ → FFT2 → $H(u,v)$ → IFFT2 → Crop). Kiểm chứng `DFT2` thủ công `8×8` khớp `np.fft.fft2` (`< 1e-10`).
-* Minh họa trực quan **Gibbs Ringing** bằng đồ thị cường độ 1D: Ideal LPF gây dao động vượt ngưỡng mạnh cạnh biên, còn **Gaussian LPF ($D_0 = 40$)** triệt tiêu hoàn toàn ringing (`overshoot <= 0`).
+* Đủ 6 bước lọc tần số (`Padding 2M×2N → Centering → FFT2 → H(u,v) → IFFT2 → Crop`), hỗ trợ song song **Zero Padding** (giáo trình) và **Reflect Padding** (mặc định trong pipeline, loại bỏ hoàn toàn biên giả trên ảnh đồng nhất `128`: `0` pixel biên giả so với `> 1,000` pixel khi Zero Padding). Kiểm chứng `DFT2` thủ công `8×8` khớp `np.fft.fft2` (`< 1e-10`).
+* Minh họa trực quan **Gibbs Ringing** bằng đồ thị cường độ 1D trên ảnh tổng hợp ($D_0 = 15$) và áp dụng **Gaussian LPF ($D_0 = 40$)** cho ảnh thực tế.
 
 ![Minh họa hiệu ứng Ringing 1D](outputs/m05_ringing_1d_demo.png)
 
-### 2.6. Module 6 — Làm Nét Laplacian & 6 Toán Tử Dò Biên (`M6: 4/4 White-box PASS`)
-* Cài đặt thuần NumPy: **Laplacian Sharpening** + đủ 6 toán tử dò biên (**Roberts**, **Sobel**, **Prewitt**, **Kirsch 8 hướng**, **Laplace**, và **White-box Canny** gồm NMS 4 hướng + Hysteresis BFS), kèm xuất đường bao tổn thương (`06_lesion_overlay.png`), hình học (diện tích, chu vi, độ tròn) và hàm đánh giá `Dice / IoU` sẵn sàng cho tập ground truth.
+### 2.6. Module 6 — Làm Nét Laplacian, 6 Toán Tử Dò Biên & Liên Kết M2–M4–M6 (`M6: 4/4 White-box PASS`)
+* Cài đặt thuần NumPy: **Laplacian Sharpening** + đủ 6 toán tử dò biên (**Roberts, Sobel, Prewitt, Kirsch 8 hướng, Laplace, White-box Canny** với NMS 4 hướng `0° / 45° / 90° / 135°` đã kiểm chứng mảnh `<= 2.5 px` trên cả cạnh dọc, ngang, chéo `45°`, chéo `135°` và hình tròn).
+* Liên kết **M2 ROI sơ bộ (`06_roi_initial.png`) + M4 ZNCC (chỉ dùng khi `accepted = True`) + M6 Canny** tạo `06_roi_refined.png` có cơ chế fallback an toàn về M2 nếu Canny không cải thiện, kèm overlay `06_lesion_overlay.png` và hàm `Dice / IoU`.
 
 ![So sánh 6 toán tử dò biên](outputs/m06_edges_comparison.png)
 
-### 2.7. Module 7 — Nén Không Mất Mát RLE, Huffman & LZW (`M7: 4/4 White-box PASS`)
-* Nén và giải nén thực tế (tính đầy đủ header + bảng mã), **100% ảnh & mặt nạ khôi phục chính xác từng bit (`np.array_equal == True`)**:
-  * **RLE trên `02_roi_mask.png`:** $C_r = 62.3\times \text{ đến } 358.4\times$ ($D_r = 98.4\% - 99.7\%$).
-  * **Huffman vs LZW trên `06_sharpened.npy`:** ảnh `01_dark_vignette` đạt `Huffman = 2.52×`, `LZW = 2.65×`; ảnh kết cấu giàu chi tiết (`02–05`, Entropy `~6.8–7.1 bit/px`) đạt `Huffman = 1.03–1.05×`, `LZW = 0.93–1.03×` (phù hợp định lý Shannon).
+### 2.7. Module 7 — Nén Không Mất Mát Đa Khối (`07_archive.bin`) & Giải Nén Độc Lập (`M7: 4/4 White-box PASS`)
+* Đóng gói chung cả **3 khối** (`ROI Mask RLE` + `Edge Map RLE` + `Sharpened Image Huffman/LZW`) vào **`07_archive.bin`** (magic header `DV07`) và đọc giải nén trực tiếp từ đĩa qua **`python decompress.py --input outputs/07_archive.bin`**, xác nhận `np.array_equal == True` cho cả 3 ma trận trên 100% ảnh.
+* **RLE trên `06_roi_refined.png` (mẫu số `uint8` 1 byte/px; nếu so với bit-packed 1 bit/px tỷ lệ giảm ~8 lần):** $C_r = 54.5\times \text{ đến } 358.4\times$.
+* **Huffman vs LZW trên `06_sharpened.npy`:** ảnh `01_dark_vignette` đạt `Huffman = 2.52×`, `LZW = 2.65×`; các ảnh kết cấu giàu chi tiết (`02–05`) đạt `Huffman = 1.05–1.07×`, `LZW = 0.94–1.06×`.
 
 ---
 

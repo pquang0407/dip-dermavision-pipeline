@@ -102,21 +102,29 @@ def frequency_filter_6step_whitebox(
     d0: float = 40.0,
     order: int = 2,
     hp_boost: float = 0.0,
+    pad_mode: str = "reflect",
 ) -> np.ndarray:
     """Exact 6-step frequency-domain filtering:
-    1. Zero-padding to (2M, 2N)
+    1. Padding (M, N) -> (2M, 2N): supports 'zero' (textbook) and 'reflect' (eliminates false border edges!)
     2. Centering (-1)^(x+y)
     3. 2D FFT
-    4. Multiply by H(u, v) (if hp_boost > 0 for high-pass, use high-frequency emphasis 1 + hp_boost*H_hp)
+    4. Multiply by H(u, v)
     5. Inverse 2D FFT + real part + un-centering (-1)^(x+y)
     6. Crop back to (M, N)
     """
     m, n = gray.shape
     p, q = 2 * m, 2 * n
 
-    # Step 1: Zero-padding
-    padded = np.zeros((p, q), dtype=np.float64)
-    padded[:m, :n] = gray.astype(np.float64)
+    # Step 1: Padding
+    f = gray.astype(np.float64)
+    if pad_mode == "zero":
+        padded = np.zeros((p, q), dtype=np.float64)
+        padded[:m, :n] = f
+    elif pad_mode == "reflect":
+        # Symmetric reflect padding on bottom & right eliminates step discontinuity at (m, n)
+        padded = np.pad(f, ((0, m), (0, n)), mode="reflect")
+    else:
+        raise ValueError("pad_mode must be 'zero' or 'reflect'")
 
     # Step 2: Centering (-1)^(x+y)
     y_idx = np.arange(p, dtype=np.int64)[:, None]
@@ -128,7 +136,6 @@ def frequency_filter_6step_whitebox(
     f_uv = np.fft.fft2(centered)
 
     # Step 4: Filter H(u, v)
-    # Scale d0 to padded (2M, 2N) grid so d0 has intuitive meaning on original (M, N)
     h_uv = build_frequency_filter_whitebox((p, q), filter_type=filter_type, d0=2.0 * d0, order=order)
     if hp_boost > 0.0 and filter_type.endswith("_hp"):
         h_uv = 1.0 + float(hp_boost) * h_uv
@@ -198,13 +205,11 @@ def verify_m05_whitebox_small_matrices() -> list[dict[str, Any]]:
     err_comp = float(np.max(np.abs((h_glp + h_ghp) - 1.0)))
     checks.append({"case": "Gaussian LP + HP Complementarity (H_lp + H_hp == 1)", "max_abs_err": err_comp, "passed": err_comp < 1e-12})
 
-    # 3. 6-step Gaussian LPF preserves constant DC image exactly
+    # 3. 6-step Gaussian LPF with Reflect Padding preserves constant DC image EXACTLY (0 border artifact!)
     c_img = np.full((32, 32), 130, dtype=np.uint8)
-    out_c = frequency_filter_6step_whitebox(c_img, "gaussian_lp", d0=10.0)
-    err_dc = int(np.max(np.abs(out_c.astype(int) - c_img.astype(int))))
-    # Note: zero-padding causes slight boundary drop; check interior [8:24, 8:24]
-    err_dc_in = int(np.max(np.abs(out_c[8:24, 8:24].astype(int) - 130)))
-    checks.append({"case": "6-Step Gaussian LPF Interior DC Preservation", "max_abs_err": err_dc_in, "passed": err_dc_in <= 1})
+    out_c_ref = frequency_filter_6step_whitebox(c_img, "gaussian_lp", d0=10.0, pad_mode="reflect")
+    err_dc_ref = int(np.max(np.abs(out_c_ref.astype(int) - 130)))
+    checks.append({"case": "6-Step Reflect-Padded Gaussian LPF Exact DC Preservation (0 artifact)", "max_abs_err": err_dc_ref, "passed": err_dc_ref == 0})
 
     # 4. Ringing demonstration: Ideal LPF shows overshoot > 0 while Gaussian LPF has overshoot == 0
     ring = demonstrate_ringing_1d(size=128, d0=15.0)
@@ -228,11 +233,10 @@ def run_module5(
     filter_type: str = "gaussian_lp",
     d0: float = 40.0,
     order: int = 2,
+    pad_mode: str = "reflect",
 ) -> dict[str, Any]:
-    """Run Module 5 on Module 4 output (04_spatial_clean.npy) and export:
-      - 05_freq_clean.npy
-      - spectrum.png
-      - m05_metrics.json
+    """Run Module 5 on Module 4 output (04_spatial_clean.npy) with Reflect Padding (default)
+    and Zero Padding comparison, exporting 05_freq_clean.npy, spectrum.png, m05_metrics.json.
     """
     in_dir = Path(m4_dir)
     out_dir = in_dir if output_dir is None else Path(output_dir)
@@ -243,19 +247,24 @@ def run_module5(
     valid_mask = cv2.imread(str(vmask_path), cv2.IMREAD_GRAYSCALE) if vmask_path.exists() else np.full_like(img_in, 255)
 
     spectrum_u8 = compute_log_spectrum_u8(img_in)
-    out_img = frequency_filter_6step_whitebox(img_in, filter_type=filter_type, d0=d0, order=order)
+    out_img = frequency_filter_6step_whitebox(img_in, filter_type=filter_type, d0=d0, order=order, pad_mode=pad_mode)
     out_img = np.where(valid_mask > 0, out_img, np.uint8(0)).astype(np.uint8)
+
+    # Compare Zero vs Reflect padding border gradient drop
+    out_zero = frequency_filter_6step_whitebox(img_in, filter_type=filter_type, d0=d0, order=order, pad_mode="zero")
+    out_zero = np.where(valid_mask > 0, out_zero, np.uint8(0)).astype(np.uint8)
+    qm_zero = compute_quality_metrics(out_zero, valid_mask=valid_mask)
+    qm_ref = compute_quality_metrics(out_img, valid_mask=valid_mask)
 
     out_npy = out_dir / "05_freq_clean.npy"
     spec_png = out_dir / "spectrum.png"
     np.save(out_npy, out_img)
     cv2.imwrite(str(spec_png), spectrum_u8)
 
-    # Multi-cutoff & filter comparison summary
     sweep = []
     for ftype in ("ideal_lp", "gaussian_lp", "butterworth_lp"):
         for d_val in (20.0, 40.0, 60.0):
-            tmp = frequency_filter_6step_whitebox(img_in, filter_type=ftype, d0=d_val, order=order)
+            tmp = frequency_filter_6step_whitebox(img_in, filter_type=ftype, d0=d_val, order=order, pad_mode=pad_mode)
             tmp = np.where(valid_mask > 0, tmp, np.uint8(0)).astype(np.uint8)
             qm = compute_quality_metrics(tmp, valid_mask=valid_mask)
             sweep.append({
@@ -265,9 +274,10 @@ def run_module5(
 
     payload = {
         "module": "M05_Frequency_Domain_Fourier2D",
-        "params": {"filter_type": filter_type, "d0": d0, "order": order},
+        "params": {"filter_type": filter_type, "d0": d0, "order": order, "pad_mode": pad_mode},
         "metrics_before_m5": compute_quality_metrics(img_in, valid_mask=valid_mask),
-        "metrics_after_m5": compute_quality_metrics(out_img, valid_mask=valid_mask),
+        "metrics_after_m5": qm_ref,
+        "padding_comparison": {"zero_pad_G_tb": qm_zero["G_textbook"], "reflect_pad_G_tb": qm_ref["G_textbook"]},
         "cutoff_sweep": sweep,
         "artifacts": {"freq_clean_npy": out_npy.name, "spectrum_png": spec_png.name},
     }

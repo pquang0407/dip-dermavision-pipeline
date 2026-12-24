@@ -6,58 +6,65 @@
     "canny_high": 0.28
   },
   "metrics_before_m6": {
-    "mu": 138.1519,
-    "mu_norm": 0.5418,
-    "sigma2": 2076.6052,
-    "sigma2_norm": 0.0319,
-    "sigma": 45.5698,
-    "entropy_E": 7.2491,
-    "G_textbook": 0.018043,
-    "G_sobel": 33.8681,
-    "sharpness_G": 0.018043,
+    "mu": 138.8486,
+    "mu_norm": 0.5445,
+    "sigma2": 2048.886,
+    "sigma2_norm": 0.0315,
+    "sigma": 45.2646,
+    "entropy_E": 7.2317,
+    "G_textbook": 0.015934,
+    "G_sobel": 31.5337,
+    "sharpness_G": 0.015934,
     "dark_pixel_pct": 0.0,
     "bright_pixel_pct": 0.0,
     "saturated_pixel_pct": 0.0
   },
   "metrics_after_m6_sharpened": {
-    "mu": 137.5145,
-    "mu_norm": 0.5393,
-    "sigma2": 2371.9991,
-    "sigma2_norm": 0.0365,
-    "sigma": 48.7032,
-    "entropy_E": 7.4151,
-    "G_textbook": 0.03509,
-    "G_sobel": 50.2248,
-    "sharpness_G": 0.03509,
-    "dark_pixel_pct": 0.77,
-    "bright_pixel_pct": 0.05,
-    "saturated_pixel_pct": 0.03
+    "mu": 138.8478,
+    "mu_norm": 0.5445,
+    "sigma2": 2133.5885,
+    "sigma2_norm": 0.0328,
+    "sigma": 46.1908,
+    "entropy_E": 7.3154,
+    "G_textbook": 0.02498,
+    "G_sobel": 41.4191,
+    "sharpness_G": 0.02498,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
   },
   "edge_detectors_summary": {
     "roberts": {
-      "mean_response": 9.6,
-      "edge_density_pct": 2.87
+      "mean_response": 33.27,
+      "edge_density_pct": 38.94
     },
     "sobel": {
-      "mean_response": 15.97,
-      "edge_density_pct": 13.44
+      "mean_response": 40.22,
+      "edge_density_pct": 46.58
     },
     "prewitt": {
-      "mean_response": 15.81,
-      "edge_density_pct": 12.92
+      "mean_response": 40.0,
+      "edge_density_pct": 46.71
     },
     "kirsch": {
-      "mean_response": 20.66,
-      "edge_density_pct": 20.49
+      "mean_response": 37.42,
+      "edge_density_pct": 44.51
     },
     "laplace": {
-      "mean_response": 11.99,
-      "edge_density_pct": 6.1
+      "mean_response": 34.81,
+      "edge_density_pct": 40.48
     },
     "canny": {
-      "mean_response": 24.77,
-      "edge_density_pct": 9.71
+      "mean_response": 33.3,
+      "edge_density_pct": 13.06
     }
+  },
+  "roi_refinement": {
+    "source_used": "M2_initial_fallback",
+    "used_m4_zncc_box": false,
+    "dice_m6_vs_m2": 0.0,
+    "iou_m6_vs_m2": 0.0,
+    "fallback_reason": "canny_closed_area=0.001, dice_vs_m2=0.000"
   },
   "lesion_geometry": {
     "lesion_area_px": 2946,
@@ -67,6 +74,8 @@
   "artifacts": {
     "sharpened_npy": "06_sharpened.npy",
     "edges_png": "06_edges.png",
+    "roi_initial_png": "06_roi_initial.png",
+    "roi_refined_png": "06_roi_refined.png",
     "lesion_overlay_png": "06_lesion_overlay.png"
   }
 }

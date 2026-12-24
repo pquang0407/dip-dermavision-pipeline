@@ -26,7 +26,7 @@ import cv2
 import numpy as np
 
 from modules.m01_quality import compute_quality_metrics, conv2d_same_reflect_whitebox
-from modules.m02_point_piecewise import binary_erode_whitebox, binary_close_whitebox, fill_holes_whitebox
+from modules.m02_point_piecewise import binary_erode_whitebox, binary_dilate_whitebox, binary_close_whitebox, fill_holes_whitebox, connected_components_whitebox
 from modules.m04_spatial_filter import gaussian_filter_separable_whitebox
 
 
@@ -157,10 +157,13 @@ def canny_edge_whitebox(
     d90 = ((a_c >= 67.5) & (a_c < 112.5))
     d135 = ((a_c >= 112.5) & (a_c < 157.5))
 
+    # Fixed NMS diagonal directions for image coordinates (+x right, +y down):
+    #   45 deg  (gx>0, gy>0): Top-Left (y-1, x-1) vs Bottom-Right (y+1, x+1)
+    #   135 deg (gx<0, gy>0): Top-Right (y-1, x+1) vs Bottom-Left (y+1, x-1)
     keep0 = d0 & (m_c >= mag[1:-1, :-2]) & (m_c >= mag[1:-1, 2:])
-    keep45 = d45 & (m_c >= mag[:-2, 2:]) & (m_c >= mag[2:, :-2])
+    keep45 = d45 & (m_c >= mag[:-2, :-2]) & (m_c >= mag[2:, 2:])
     keep90 = d90 & (m_c >= mag[:-2, 1:-1]) & (m_c >= mag[2:, 1:-1])
-    keep135 = d135 & (m_c >= mag[:-2, :-2]) & (m_c >= mag[2:, 2:])
+    keep135 = d135 & (m_c >= mag[:-2, 2:]) & (m_c >= mag[2:, :-2])
 
     nms[1:-1, 1:-1] = np.where(keep0 | keep45 | keep90 | keep135, m_c, 0.0)
 
@@ -245,9 +248,23 @@ def verify_m06_whitebox_small_matrices() -> list[dict[str, Any]]:
     ok_edges = all(int(np.max(e[:, 14:18])) > 200 and int(np.max(e[:, :10])) == 0 for e in (e_rob, e_sob, e_pre, e_kir, e_lap, e_can))
     checks.append({"case": "All 6 Edge Detectors Localize Vertical Step Edge", "passed": ok_edges})
 
-    # 3. Canny produces clean 1-px thin edge on step
-    edge_px_per_row = float(np.mean(np.sum(e_can[4:-4, :] > 0, axis=1)))
-    checks.append({"case": f"Canny NMS Produces Thin Edge (avg {edge_px_per_row:.2f} px/row <= 2.0)", "passed": 0.8 <= edge_px_per_row <= 2.0})
+    # 3. Canny produces clean thin edges on vertical, horizontal, 45-deg & 135-deg diagonal edges
+    h_step = np.vstack([np.full((16, 32), 40, dtype=np.uint8), np.full((16, 32), 200, dtype=np.uint8)])
+    yy, xx = np.indices((48, 48))
+    d45_step = np.where(xx + yy >= 48, 200, 40).astype(np.uint8)
+    d135_step = np.where(xx >= yy, 200, 40).astype(np.uint8)
+    e_h = canny_edge_whitebox(h_step)
+    e_d45 = canny_edge_whitebox(d45_step)
+    e_d135 = canny_edge_whitebox(d135_step)
+    avg_v = float(np.mean(np.sum(e_can[4:-4, :] > 0, axis=1)))
+    avg_h = float(np.mean(np.sum(e_h[:, 4:-4] > 0, axis=0)))
+    avg_45 = float(np.mean(np.sum(e_d45[6:-6, :] > 0, axis=1)))
+    avg_135 = float(np.mean(np.sum(e_d135[6:-6, :] > 0, axis=1)))
+    ok_thin = all(0.8 <= v <= 2.5 for v in (avg_v, avg_h, avg_45, avg_135))
+    checks.append({
+        "case": f"Canny 4-Dir NMS Thinness (V={avg_v:.2f}, H={avg_h:.2f}, 45={avg_45:.2f}, 135={avg_135:.2f} <= 2.5)",
+        "passed": ok_thin,
+    })
 
     # 4. Dice & IoU analytical verification (overlap 50% of two equal 10x10 squares -> Dice=0.5, IoU=1/3)
     m1 = np.zeros((20, 20), dtype=np.uint8); m1[5:15, 5:15] = 255
@@ -263,6 +280,64 @@ def verify_m06_whitebox_small_matrices() -> list[dict[str, Any]]:
 # 5. Module Entrypoint (Cumulative from M5 -> Outputs M6)
 # ---------------------------------------------------------------------------
 
+def refine_roi_with_canny_and_m4(
+    roi_m2: np.ndarray,
+    canny_edges: np.ndarray,
+    valid_mask: np.ndarray,
+    m4_tm: dict[str, Any] | None = None,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Integrate M2 initial ROI, M4 ZNCC coordinates (only when accepted=True), and M6 Canny edges:
+    1. Build search zone from dilated M2 ROI (+ M4 ZNCC box if accepted).
+    2. Restrict Canny edges to search zone -> Morphological Closing (7x7) + Hole Filling -> largest component overlapping M2.
+    3. Guardrail: keep M6 refined ROI only if plausible (0.5%-75% valid FOV and Dice vs M2 >= 0.35);
+       otherwise transparently fall back to M2 initial ROI and log reason.
+    """
+    h, w = roi_m2.shape
+    valid_b = valid_mask > 0
+    valid_area = max(int(np.sum(valid_b)), 1)
+
+    search_zone = binary_dilate_whitebox(roi_m2, ksize=15) > 0
+    used_m4 = False
+    if m4_tm and m4_tm.get("accepted") and m4_tm.get("best_x") is not None:
+        zncc_info = m4_tm.get("zncc_improved", {})
+        th, tw = zncc_info.get("template_hw", [96, 96])
+        bx, by = int(m4_tm["best_x"]), int(m4_tm["best_y"])
+        box_mask = np.zeros((h, w), dtype=bool)
+        box_mask[by:min(h, by + th), bx:min(w, bx + tw)] = True
+        search_zone = search_zone | box_mask
+        used_m4 = True
+
+    edges_in_zone = np.where((canny_edges > 0) & search_zone & valid_b, np.uint8(255), np.uint8(0))
+    closed = fill_holes_whitebox(binary_close_whitebox(edges_in_zone, ksize=9))
+    closed = np.where(valid_b, closed, np.uint8(0)).astype(np.uint8)
+
+    # Pick largest component overlapping M2 ROI (or largest in zone)
+    labels, stats = connected_components_whitebox(closed)
+    cand_mask = np.zeros_like(roi_m2)
+    if stats:
+        roi_b = roi_m2 > 0
+        overlapping = [st for st in stats if np.any((labels == st["id"]) & roi_b)]
+        chosen = max(overlapping if overlapping else stats, key=lambda d: d["area"])
+        cand_mask = np.where(labels == chosen["id"], np.uint8(255), np.uint8(0))
+
+    cand_ratio = float(np.sum(cand_mask > 0) / valid_area)
+    agreement = compute_dice_iou_whitebox(cand_mask, roi_m2)
+    if 0.005 <= cand_ratio <= 0.75 and agreement["dice"] >= 0.35:
+        return cand_mask, {
+            "source_used": "M6_canny_refined",
+            "used_m4_zncc_box": used_m4,
+            "dice_m6_vs_m2": agreement["dice"],
+            "iou_m6_vs_m2": agreement["iou"],
+        }
+    return roi_m2.copy(), {
+        "source_used": "M2_initial_fallback",
+        "used_m4_zncc_box": used_m4,
+        "dice_m6_vs_m2": agreement["dice"],
+        "iou_m6_vs_m2": agreement["iou"],
+        "fallback_reason": f"canny_closed_area={cand_ratio:.3f}, dice_vs_m2={agreement['dice']:.3f}",
+    }
+
+
 def run_module6(
     m5_dir: str | Path,
     output_dir: str | Path | None = None,
@@ -271,9 +346,11 @@ def run_module6(
     canny_low: float = 0.12,
     canny_high: float = 0.28,
 ) -> dict[str, Any]:
-    """Run Module 6 on Module 5 output (05_freq_clean.npy) and export:
+    """Run Module 6 on Module 5 output (05_freq_clean.npy) integrating M2 ROI & M4 ZNCC:
       - 06_sharpened.npy
-      - 06_edges.png (White-box Canny binary edge map)
+      - 06_edges.png (White-box Canny binary edge map with fixed 4-dir NMS)
+      - 06_roi_initial.png (from M2)
+      - 06_roi_refined.png (M6 Canny + M4 ZNCC refined ROI with safety fallback)
       - 06_lesion_overlay.png (RGB overlay of refined ROI boundary)
       - m06_metrics.json
     """
@@ -285,12 +362,17 @@ def run_module6(
     vmask_path = in_dir / "01_valid_mask.png"
     valid_mask = cv2.imread(str(vmask_path), cv2.IMREAD_GRAYSCALE) if vmask_path.exists() else np.full_like(img_in, 255)
     roi_path = in_dir / "02_roi_mask.png"
-    roi_mask = cv2.imread(str(roi_path), cv2.IMREAD_GRAYSCALE) if roi_path.exists() else np.zeros_like(img_in)
+    roi_initial = cv2.imread(str(roi_path), cv2.IMREAD_GRAYSCALE) if roi_path.exists() else np.zeros_like(img_in)
+
+    m4_tm = None
+    m4_json = in_dir / "m04_metrics.json"
+    if m4_json.exists():
+        with open(m4_json, "r", encoding="utf-8") as f:
+            m4_tm = json.load(f).get("template_matching")
 
     sharpened = laplacian_sharpen_whitebox(img_in, alpha=sharp_alpha, mode="8-neighbor")
     sharpened = np.where(valid_mask > 0, sharpened, np.uint8(0)).astype(np.uint8)
 
-    # Run all 6 edge detectors
     e_rob = roberts_edge_whitebox(sharpened)
     e_sob, _, _ = sobel_edge_whitebox(sharpened)
     e_pre = prewitt_edge_whitebox(sharpened)
@@ -298,20 +380,24 @@ def run_module6(
     e_lap = laplace_edge_whitebox(sharpened)
     e_can = canny_edge_whitebox(sharpened, low_ratio=canny_low, high_ratio=canny_high, valid_mask=valid_mask)
 
-    # Lesion boundary refinement & overlay
-    boundary, geom = extract_boundary_and_geometry(roi_mask)
+    roi_refined, refine_info = refine_roi_with_canny_and_m4(roi_initial, e_can, valid_mask, m4_tm=m4_tm)
+    boundary, geom = extract_boundary_and_geometry(roi_refined)
     if raw_img_path is not None and Path(raw_img_path).exists():
         base_bgr = cv2.imread(str(raw_img_path), cv2.IMREAD_COLOR)
     else:
         base_bgr = cv2.cvtColor(sharpened, cv2.COLOR_GRAY2BGR)
     overlay_bgr = base_bgr.copy()
-    overlay_bgr[boundary > 0] = (80, 255, 0)  # bright green contour in BGR
+    overlay_bgr[boundary > 0] = (80, 255, 0)
 
     sharp_npy = out_dir / "06_sharpened.npy"
     edges_png = out_dir / "06_edges.png"
+    roi_init_png = out_dir / "06_roi_initial.png"
+    roi_ref_png = out_dir / "06_roi_refined.png"
     overlay_png = out_dir / "06_lesion_overlay.png"
     np.save(sharp_npy, sharpened)
     cv2.imwrite(str(edges_png), e_can)
+    cv2.imwrite(str(roi_init_png), roi_initial)
+    cv2.imwrite(str(roi_ref_png), roi_refined)
     cv2.imwrite(str(overlay_png), overlay_bgr)
 
     edge_stats = {}
@@ -328,10 +414,13 @@ def run_module6(
         "metrics_before_m6": compute_quality_metrics(img_in, valid_mask=valid_mask),
         "metrics_after_m6_sharpened": compute_quality_metrics(sharpened, valid_mask=valid_mask),
         "edge_detectors_summary": edge_stats,
+        "roi_refinement": refine_info,
         "lesion_geometry": geom,
         "artifacts": {
             "sharpened_npy": sharp_npy.name,
             "edges_png": edges_png.name,
+            "roi_initial_png": roi_init_png.name,
+            "roi_refined_png": roi_ref_png.name,
             "lesion_overlay_png": overlay_png.name,
         },
     }
