@@ -45,10 +45,10 @@ flowchart LR
 ![So sánh 6 phương pháp Histogram](outputs/m03_histogram_comparison.png)
 
 ### 2.4. Module 4 — Lọc Không Gian, Tách Gaussian & Cosine vs ZNCC (`M4: 5/5 White-box PASS`)
-* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`, `m04_separable_speedup.csv`):** đạt mức tăng tốc thực tế bám sát lý thuyết $C = mn/(m+n)$ (kernel `15×15`: lý thuyết `7.5×`, thực tế **`6.40×–7.13×`** tùy tải CPU).
+* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`, `m04_separable_speedup.csv`):** kernel `15×15` đạt **`6.40×`** (lý thuyết `7.5×`), khớp tuyệt đối từng pixel.
 * **Trung bình khử nhiễu trên cả 5 ảnh (`seed = 42`, `m04_noise_benchmark_5img_avg.csv`):**
-  * **Salt & Pepper `5%`** (`Noisy: 18.42 dB, SSIM 0.4139`): **Median `3×3`** dẫn đầu áp đảo (`33.99 dB, SSIM 0.9294`, `+15.57 dB`).
-  * **Gaussian $\sigma = 15$** (`Noisy: 24.60 dB, SSIM 0.5459`): **Gaussian `5×5`** dẫn đầu (`30.98 dB, SSIM 0.8534`).
+  * **Salt & Pepper `5%`** (`Noisy: 18.43 dB, SSIM 0.4097`): **Median `3×3`** dẫn đầu áp đảo (`33.99 dB, SSIM 0.9294`, `+15.56 dB`).
+  * **Gaussian $\sigma = 15$** (`Noisy: 24.58 dB, SSIM 0.5389`): **Gaussian `5×5`** dẫn đầu (`30.98 dB, SSIM 0.8534`).
 * **Cosine nguyên bản vs ZNCC:** Cosine nguyên bản cho điểm cao giả trên ảnh không chứa mẫu (`0.936–0.976`) và cả ảnh xám đồng nhất `128` (`0.9929`); **ZNCC** từ chối sạch ảnh đồng nhất (`0.000`) và `4` ảnh khác (`0.251–0.326`), chỉ chấp nhận đúng ảnh `05_clear_lesion` (`0.976` tại `(64, 64)`). Xử lý an toàn ảnh nhỏ hơn template (`80×80` → `TEMPLATE_TOO_LARGE`, không crash).
 
 ![Đối chứng Cosine vs ZNCC](outputs/m04_template_matching.png)
@@ -61,14 +61,14 @@ flowchart LR
 
 ### 2.6. Module 6 — Làm Nét Laplacian, 6 Toán Tử Dò Biên & Liên Kết M2–M4–M6 (`M6: 4/4 White-box PASS`)
 * Cài đặt thuần NumPy: **Laplacian Sharpening** + đủ 6 toán tử dò biên (**Roberts, Sobel, Prewitt, Kirsch 8 hướng, Laplace, White-box Canny** với NMS 4 hướng `0° / 45° / 90° / 135°` đã kiểm chứng mảnh `<= 2.5 px` trên cả cạnh dọc, ngang, chéo `45°`, chéo `135°` và hình tròn).
-* Liên kết **M2 ROI sơ bộ (`06_roi_initial.png`) + M4 ZNCC (chỉ dùng khi `accepted = True`) + M6 Canny** tạo `06_roi_refined.png` có cơ chế fallback an toàn về M2 nếu Canny không cải thiện, kèm overlay `06_lesion_overlay.png` và hàm `Dice / IoU`.
+* Liên kết **M2 ROI sơ bộ (`06_roi_initial.png`) + M4 ZNCC (chỉ dùng khi `accepted = True`) + M6 Canny** tạo `06_roi_refined.png` dựa trên kiểm tra mức độ nhất quán hình học giữa ROI ban đầu và ROI tinh chỉnh (fallback an toàn về M2 khi cần), kèm overlay `06_lesion_overlay.png` và hàm `Dice / IoU`.
 
 ![So sánh 6 toán tử dò biên](outputs/m06_edges_comparison.png)
 
 ### 2.7. Module 7 — Nén Không Mất Mát Đa Khối (`07_archive.bin`) & Giải Nén Độc Lập (`M7: 4/4 White-box PASS`)
-* Đóng gói chung cả **3 khối** (`ROI Mask RLE` + `Edge Map RLE` + `Sharpened Image Huffman/LZW`) vào **`07_archive.bin`** (magic header `DV07`) và đọc giải nén trực tiếp từ đĩa qua **`python decompress.py --input outputs/07_archive.bin`**, xác nhận `np.array_equal == True` cho cả 3 ma trận trên 100% ảnh.
-* **RLE trên `06_roi_refined.png` (mẫu số `uint8` 1 byte/px; nếu so với bit-packed 1 bit/px tỷ lệ giảm ~8 lần):** $C_r = 54.5\times \text{ đến } 358.4\times$.
-* **Huffman vs LZW trên `06_sharpened.npy`:** ảnh `01_dark_vignette` đạt `Huffman = 2.52×`, `LZW = 2.65×`; các ảnh kết cấu giàu chi tiết (`02–05`) đạt `Huffman = 1.05–1.07×`, `LZW = 0.94–1.06×`.
+* Đóng gói chung cả **3 khối** (`ROI Mask RLE` + `Edge Map RLE` + `Sharpened Image Huffman/LZW`) vào **`07_archive.bin`** (magic header `DV07`), giảm tổng dung lượng 5 archive từ `752,640` byte xuống `287,820` byte (**`Cr = 2.62×`**, **`Dr = 61.76%`**). Hỗ trợ giải nén độc lập chỉ từ tệp `.bin` qua `python decompress.py --input 07_archive.bin --output restored/` hoặc kiểm chứng bit-for-bit (`15/15` ma trận khớp tuyệt đối).
+* **RLE trên `06_roi_refined.png` (mẫu số `uint8` 1 byte/px):** $C_r = 54.54\times \text{ đến } 358.40\times$; **RLE trên `06_edges.png`:** $2.38\times \text{ đến } 9.33\times$.
+* **Huffman vs LZW trên `06_sharpened.npy`:** ảnh `01_dark_vignette` đạt `Huffman = 2.52×`, `LZW = 2.65×`; các ảnh `02–05` đạt `Huffman = 1.05–1.07×`, `LZW = 0.94–1.06×`.
 
 ---
 
@@ -103,7 +103,8 @@ pip install -r requirements.txt
 # 2. Chạy toàn bộ 7 bộ kiểm thử White-box (M1 -> M7)
 pytest tests/
 
-# 3. Chạy trọn chuỗi M1 -> M7 trên 5 ảnh hoặc Live Tuning trực tiếp 1 ảnh bất kỳ
+# 3. Chạy trọn chuỗi M1 -> M7, giải nén độc lập hoặc mở giao diện Live Tuning 7-Tab
 python main_pipeline.py
-python main_pipeline.py --input data/raw/03_low_contrast.jpg --gamma 0.8 --slice-low 0 --slice-high 90 --m3-method masked_matching --m4-filter median --m4-ksize 3 --m5-filter gaussian_lp --m5-d0 40 --m6-alpha 0.4 --output outputs/demo_live
+python decompress.py --input outputs/07_archive.bin --output outputs/restored_demo
+streamlit run app.py
 ```
