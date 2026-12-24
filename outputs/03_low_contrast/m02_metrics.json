@@ -15,31 +15,86 @@
     "slice_bounds_AB": [
       0,
       119
-    ]
+    ],
+    "otsu_threshold": 137,
+    "roi_method_selected": "D"
   },
   "metrics_before_m1": {
     "mu": 141.5211,
+    "mu_norm": 0.555,
     "sigma2": 81.8747,
+    "sigma2_norm": 0.0013,
     "sigma": 9.0485,
     "entropy_E": 5.0517,
-    "sharpness_G": 10.7697,
+    "G_textbook": 0.006783,
+    "G_sobel": 10.8458,
+    "sharpness_G": 0.006783,
     "dark_pixel_pct": 0.0,
-    "bright_pixel_pct": 0.0
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
   },
   "metrics_after_m2": {
     "mu": 146.0698,
+    "mu_norm": 0.5728,
     "sigma2": 2324.6339,
+    "sigma2_norm": 0.0357,
     "sigma": 48.2145,
     "entropy_E": 4.8817,
-    "sharpness_G": 59.1187,
+    "G_textbook": 0.037313,
+    "G_sobel": 59.4874,
+    "sharpness_G": 0.037313,
     "dark_pixel_pct": 2.4,
-    "bright_pixel_pct": 3.2
+    "bright_pixel_pct": 3.2,
+    "saturated_pixel_pct": 4.39
+  },
+  "diagnostics_m2": {
+    "entropy_delta_valid": -0.17,
+    "saturated_pixel_pct_valid": 4.39,
+    "scoring_info_D": {
+      "selected_id": 9,
+      "score": 1.7836,
+      "local_contrast": 158.42,
+      "rim_touch_ratio": 0.0,
+      "dist_center_norm": 0.118,
+      "num_candidates_raw": 19
+    }
   },
   "roi_stats": {
-    "roi_pixels": 12555,
+    "roi_pixels": 2843,
     "total_pixels": 50176,
-    "roi_area_pct_total": 25.02,
-    "roi_area_pct_valid_skin": 25.02
+    "roi_area_pct_total": 5.67,
+    "roi_area_pct_valid_skin": 5.67,
+    "num_connected_components": 1
+  },
+  "roi_ablation_abcd": {
+    "A_legacy_percentile": {
+      "roi_pixels": 12555,
+      "total_pixels": 50176,
+      "roi_area_pct_total": 25.02,
+      "roi_area_pct_valid_skin": 25.02,
+      "num_connected_components": 102
+    },
+    "B_valid_fov_slicing": {
+      "roi_pixels": 12555,
+      "total_pixels": 50176,
+      "roi_area_pct_total": 25.02,
+      "roi_area_pct_valid_skin": 25.02,
+      "num_connected_components": 102
+    },
+    "C_valid_fov_otsu": {
+      "roi_pixels": 19059,
+      "total_pixels": 50176,
+      "roi_area_pct_total": 37.98,
+      "roi_area_pct_valid_skin": 37.98,
+      "num_connected_components": 32
+    },
+    "D_otsu_morph_scored": {
+      "roi_pixels": 2843,
+      "total_pixels": 50176,
+      "roi_area_pct_total": 5.67,
+      "roi_area_pct_valid_skin": 5.67,
+      "num_connected_components": 1
+    }
   },
   "artifacts": {
     "photo_npy": "02_photo.npy",

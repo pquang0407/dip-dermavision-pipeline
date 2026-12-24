@@ -1,7 +1,7 @@
 File,Kich_thuoc,mu,sigma2,sigma,E_bits,G_sharp,Toi_lt15_pct,Chan_doan
-01_dark_vignette.jpg,224x224,58.5308,6579.5694,81.1145,4.2341,22.7628,66.82,"qua_toi, thong_tin_thap"
-02_bright_glare.jpg,224x224,219.3507,1284.5099,35.8401,5.5685,13.5736,0.0,"qua_sang, bi_mo"
-03_low_contrast.jpg,224x224,141.5211,81.8747,9.0485,5.0517,10.7697,0.0,"tuong_phan_kem, bi_mo, thong_tin_thap"
-04_blurry_lesion.jpg,224x224,198.7741,96.7786,9.8376,4.5348,8.1271,0.0,"qua_sang, tuong_phan_kem, bi_mo, thong_tin_thap"
-05_clear_lesion.jpg,224x224,143.8412,1139.8145,33.7611,7.0942,44.1904,0.0,dat_chuan
-golden_ref.png (Ref),224x224,136.9267,2027.0488,45.0228,7.4031,38.0875,0.0,dat_chuan
+01_dark_vignette.jpg,224x224,185.0605,575.467,23.9889,6.5601,0.025428,0.0,"co_vien_den_ong_kinh, qua_sang"
+02_bright_glare.jpg,224x224,219.3507,1284.5099,35.8401,5.5685,0.008249,0.0,"qua_sang, bi_mo"
+03_low_contrast.jpg,224x224,141.5211,81.8747,9.0485,5.0517,0.006783,0.0,"tuong_phan_kem, bi_mo, thong_tin_thap"
+04_blurry_lesion.jpg,224x224,198.7741,96.7786,9.8376,4.5348,0.005348,0.0,"qua_sang, tuong_phan_kem, bi_mo, thong_tin_thap"
+05_clear_lesion.jpg,224x224,143.8412,1139.8145,33.7611,7.0942,0.02734,0.0,dat_chuan
+golden_ref.png (Ref),224x224,136.9267,2027.0488,45.0228,7.4031,0.023167,0.0,dat_chuan

@@ -8,36 +8,66 @@
         224
       ],
       "dtype": "uint8",
+      "vignette_info": {
+        "has_vignette": true,
+        "vignette_border_pct": 67.47,
+        "valid_fov_pct": 26.97,
+        "dark_thresh": 25,
+        "erode_margin_px": 5
+      },
       "metrics": {
+        "mu": 185.0605,
+        "mu_norm": 0.7257,
+        "sigma2": 575.467,
+        "sigma2_norm": 0.0088,
+        "sigma": 23.9889,
+        "entropy_E": 6.5601,
+        "G_textbook": 0.025428,
+        "G_sobel": 40.4077,
+        "sharpness_G": 0.025428,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
+      },
+      "metrics_full_image": {
         "mu": 58.5308,
+        "mu_norm": 0.2295,
         "sigma2": 6579.5694,
+        "sigma2_norm": 0.1012,
         "sigma": 81.1145,
         "entropy_E": 4.2341,
-        "sharpness_G": 22.7628,
+        "G_textbook": 0.012671,
+        "G_sobel": 22.7628,
+        "sharpness_G": 0.012671,
         "dark_pixel_pct": 66.82,
-        "bright_pixel_pct": 0.0
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "diagnosis": {
         "status_tags": [
-          "qua_toi",
-          "thong_tin_thap"
+          "co_vien_den_ong_kinh",
+          "qua_sang"
         ],
-        "primary_status": "qua_toi",
+        "primary_status": "co_vien_den_ong_kinh",
         "is_standard_ok": false,
         "recommended_actions": [
-          "Module 2: dung Gamma < 1 (vd: gamma=0.5-0.7) hoac Logarit de nang sang",
-          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+          "Module 2-3: dung 01_valid_mask.png loai vien den (67.5%) truoc khi tinh Gamma, Stretch va Histogram",
+          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.0) de nen vung loa sang"
         ],
         "thresholds_used": {
           "dark_mu_max": 85.0,
           "bright_mu_min": 185.0,
           "low_contrast_var_max": 400.0,
-          "blur_grad_max": 18.0,
-          "low_entropy_max": 5.5
+          "blur_g_textbook_max": 0.014,
+          "blur_grad_max": 0.014,
+          "blur_grad_sobel_max": 18.0,
+          "low_entropy_max": 5.5,
+          "vignette_border_pct_min": 1.5
         }
       },
       "artifacts": {
         "gray_npy": "01_gray.npy",
+        "valid_mask_png": "01_valid_mask.png",
         "baseline_json": "qa_baseline.json"
       }
     },
@@ -45,44 +75,99 @@
       "module": "M02_Photometric_and_ROI",
       "input_file": "01_dark_vignette.jpg",
       "params": {
-        "gamma": 0.75,
+        "gamma": 1.5,
         "stretch_percentiles": [
           2.0,
           98.0
         ],
         "stretch_r_bounds": [
-          15.0,
-          231.0
+          98.0,
+          213.0
         ],
         "has_vignette": true,
         "slice_bounds_AB": [
-          15,
-          140
-        ]
+          0,
+          84
+        ],
+        "otsu_threshold": 127,
+        "roi_method_selected": "D"
       },
       "metrics_before_m1": {
-        "mu": 58.5308,
-        "sigma2": 6579.5694,
-        "sigma": 81.1145,
-        "entropy_E": 4.2341,
-        "sharpness_G": 22.7628,
-        "dark_pixel_pct": 66.82,
-        "bright_pixel_pct": 0.0
+        "mu": 185.0605,
+        "mu_norm": 0.7257,
+        "sigma2": 575.467,
+        "sigma2_norm": 0.0088,
+        "sigma": 23.9889,
+        "entropy_E": 6.5601,
+        "G_textbook": 0.025428,
+        "G_sobel": 40.4077,
+        "sharpness_G": 0.025428,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "metrics_after_m2": {
-        "mu": 65.9153,
-        "sigma2": 9638.9898,
-        "sigma": 98.1784,
-        "entropy_E": 3.1698,
-        "sharpness_G": 24.5037,
-        "dark_pixel_pct": 66.82,
-        "bright_pixel_pct": 4.99
+        "mu": 134.3948,
+        "mu_norm": 0.527,
+        "sigma2": 4388.8131,
+        "sigma2_norm": 0.0675,
+        "sigma": 66.2481,
+        "entropy_E": 6.4094,
+        "G_textbook": 0.070046,
+        "G_sobel": 111.9483,
+        "sharpness_G": 0.070046,
+        "dark_pixel_pct": 3.99,
+        "bright_pixel_pct": 4.83,
+        "saturated_pixel_pct": 4.35
+      },
+      "diagnostics_m2": {
+        "entropy_delta_valid": -0.1507,
+        "saturated_pixel_pct_valid": 4.35,
+        "scoring_info_D": {
+          "selected_id": 4,
+          "score": 1.5905,
+          "local_contrast": 85.2,
+          "rim_touch_ratio": 0.022,
+          "dist_center_norm": 0.077,
+          "num_candidates_raw": 10
+        }
       },
       "roi_stats": {
-        "roi_pixels": 1929,
+        "roi_pixels": 6193,
         "total_pixels": 50176,
-        "roi_area_pct_total": 3.84,
-        "roi_area_pct_valid_skin": 11.59
+        "roi_area_pct_total": 12.34,
+        "roi_area_pct_valid_skin": 45.77,
+        "num_connected_components": 1
+      },
+      "roi_ablation_abcd": {
+        "A_legacy_percentile": {
+          "roi_pixels": 1929,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 3.84,
+          "roi_area_pct_valid_skin": 14.26,
+          "num_connected_components": 1
+        },
+        "B_valid_fov_slicing": {
+          "roi_pixels": 3413,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 6.8,
+          "roi_area_pct_valid_skin": 25.23,
+          "num_connected_components": 59
+        },
+        "C_valid_fov_otsu": {
+          "roi_pixels": 6032,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 12.02,
+          "roi_area_pct_valid_skin": 44.58,
+          "num_connected_components": 41
+        },
+        "D_otsu_morph_scored": {
+          "roi_pixels": 6193,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 12.34,
+          "roi_area_pct_valid_skin": 45.77,
+          "num_connected_components": 1
+        }
       },
       "artifacts": {
         "photo_npy": "02_photo.npy",
@@ -99,14 +184,40 @@
         224
       ],
       "dtype": "uint8",
+      "vignette_info": {
+        "has_vignette": false,
+        "vignette_border_pct": 0.0,
+        "valid_fov_pct": 100.0,
+        "dark_thresh": 25,
+        "erode_margin_px": 0
+      },
       "metrics": {
         "mu": 219.3507,
+        "mu_norm": 0.8602,
         "sigma2": 1284.5099,
+        "sigma2_norm": 0.0198,
         "sigma": 35.8401,
         "entropy_E": 5.5685,
-        "sharpness_G": 13.5736,
+        "G_textbook": 0.008249,
+        "G_sobel": 13.7298,
+        "sharpness_G": 0.008249,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 3.43
+        "bright_pixel_pct": 3.43,
+        "saturated_pixel_pct": 0.0
+      },
+      "metrics_full_image": {
+        "mu": 219.3507,
+        "mu_norm": 0.8602,
+        "sigma2": 1284.5099,
+        "sigma2_norm": 0.0198,
+        "sigma": 35.8401,
+        "entropy_E": 5.5685,
+        "G_textbook": 0.008249,
+        "G_sobel": 13.5736,
+        "sharpness_G": 0.008249,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 3.43,
+        "saturated_pixel_pct": 0.0
       },
       "diagnosis": {
         "status_tags": [
@@ -116,19 +227,23 @@
         "primary_status": "qua_sang",
         "is_standard_ok": false,
         "recommended_actions": [
-          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
+          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.0) de nen vung loa sang",
           "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian"
         ],
         "thresholds_used": {
           "dark_mu_max": 85.0,
           "bright_mu_min": 185.0,
           "low_contrast_var_max": 400.0,
-          "blur_grad_max": 18.0,
-          "low_entropy_max": 5.5
+          "blur_g_textbook_max": 0.014,
+          "blur_grad_max": 0.014,
+          "blur_grad_sobel_max": 18.0,
+          "low_entropy_max": 5.5,
+          "vignette_border_pct_min": 1.5
         }
       },
       "artifacts": {
         "gray_npy": "01_gray.npy",
+        "valid_mask_png": "01_valid_mask.png",
         "baseline_json": "qa_baseline.json"
       }
     },
@@ -149,31 +264,86 @@
         "slice_bounds_AB": [
           0,
           140
-        ]
+        ],
+        "otsu_threshold": 129,
+        "roi_method_selected": "D"
       },
       "metrics_before_m1": {
         "mu": 219.3507,
+        "mu_norm": 0.8602,
         "sigma2": 1284.5099,
+        "sigma2_norm": 0.0198,
         "sigma": 35.8401,
         "entropy_E": 5.5685,
-        "sharpness_G": 13.5736,
+        "G_textbook": 0.008249,
+        "G_sobel": 13.7298,
+        "sharpness_G": 0.008249,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 3.43
+        "bright_pixel_pct": 3.43,
+        "saturated_pixel_pct": 0.0
       },
       "metrics_after_m2": {
         "mu": 214.5083,
+        "mu_norm": 0.8412,
         "sigma2": 2500.2376,
+        "sigma2_norm": 0.0385,
         "sigma": 50.0024,
         "entropy_E": 5.4028,
-        "sharpness_G": 21.632,
+        "G_textbook": 0.013249,
+        "G_sobel": 21.8461,
+        "sharpness_G": 0.013249,
         "dark_pixel_pct": 3.0,
-        "bright_pixel_pct": 17.54
+        "bright_pixel_pct": 17.54,
+        "saturated_pixel_pct": 4.64
+      },
+      "diagnostics_m2": {
+        "entropy_delta_valid": -0.1657,
+        "saturated_pixel_pct_valid": 4.64,
+        "scoring_info_D": {
+          "selected_id": 1,
+          "score": 1.6756,
+          "local_contrast": 141.38,
+          "rim_touch_ratio": 0.0,
+          "dist_center_norm": 0.124,
+          "num_candidates_raw": 1
+        }
       },
       "roi_stats": {
-        "roi_pixels": 3083,
+        "roi_pixels": 2946,
         "total_pixels": 50176,
-        "roi_area_pct_total": 6.14,
-        "roi_area_pct_valid_skin": 6.14
+        "roi_area_pct_total": 5.87,
+        "roi_area_pct_valid_skin": 5.87,
+        "num_connected_components": 1
+      },
+      "roi_ablation_abcd": {
+        "A_legacy_percentile": {
+          "roi_pixels": 2922,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 5.82,
+          "roi_area_pct_valid_skin": 5.82,
+          "num_connected_components": 1
+        },
+        "B_valid_fov_slicing": {
+          "roi_pixels": 3083,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 6.14,
+          "roi_area_pct_valid_skin": 6.14,
+          "num_connected_components": 1
+        },
+        "C_valid_fov_otsu": {
+          "roi_pixels": 2946,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 5.87,
+          "roi_area_pct_valid_skin": 5.87,
+          "num_connected_components": 1
+        },
+        "D_otsu_morph_scored": {
+          "roi_pixels": 2946,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 5.87,
+          "roi_area_pct_valid_skin": 5.87,
+          "num_connected_components": 1
+        }
       },
       "artifacts": {
         "photo_npy": "02_photo.npy",
@@ -190,14 +360,40 @@
         224
       ],
       "dtype": "uint8",
+      "vignette_info": {
+        "has_vignette": false,
+        "vignette_border_pct": 0.0,
+        "valid_fov_pct": 100.0,
+        "dark_thresh": 25,
+        "erode_margin_px": 0
+      },
       "metrics": {
         "mu": 141.5211,
+        "mu_norm": 0.555,
         "sigma2": 81.8747,
+        "sigma2_norm": 0.0013,
         "sigma": 9.0485,
         "entropy_E": 5.0517,
-        "sharpness_G": 10.7697,
+        "G_textbook": 0.006783,
+        "G_sobel": 10.8458,
+        "sharpness_G": 0.006783,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.0
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
+      },
+      "metrics_full_image": {
+        "mu": 141.5211,
+        "mu_norm": 0.555,
+        "sigma2": 81.8747,
+        "sigma2_norm": 0.0013,
+        "sigma": 9.0485,
+        "entropy_E": 5.0517,
+        "G_textbook": 0.006783,
+        "G_sobel": 10.7697,
+        "sharpness_G": 0.006783,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "diagnosis": {
         "status_tags": [
@@ -208,20 +404,24 @@
         "primary_status": "tuong_phan_kem",
         "is_standard_ok": false,
         "recommended_actions": [
-          "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+          "Module 2-3: dung Keo dan tuong phan (2%-98%) va Masked Histogram / CLAHE",
           "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
-          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+          "Module 3: can bang Histogram cuc bo trong vung hop le de mo rong dai muc xam"
         ],
         "thresholds_used": {
           "dark_mu_max": 85.0,
           "bright_mu_min": 185.0,
           "low_contrast_var_max": 400.0,
-          "blur_grad_max": 18.0,
-          "low_entropy_max": 5.5
+          "blur_g_textbook_max": 0.014,
+          "blur_grad_max": 0.014,
+          "blur_grad_sobel_max": 18.0,
+          "low_entropy_max": 5.5,
+          "vignette_border_pct_min": 1.5
         }
       },
       "artifacts": {
         "gray_npy": "01_gray.npy",
+        "valid_mask_png": "01_valid_mask.png",
         "baseline_json": "qa_baseline.json"
       }
     },
@@ -242,31 +442,86 @@
         "slice_bounds_AB": [
           0,
           119
-        ]
+        ],
+        "otsu_threshold": 137,
+        "roi_method_selected": "D"
       },
       "metrics_before_m1": {
         "mu": 141.5211,
+        "mu_norm": 0.555,
         "sigma2": 81.8747,
+        "sigma2_norm": 0.0013,
         "sigma": 9.0485,
         "entropy_E": 5.0517,
-        "sharpness_G": 10.7697,
+        "G_textbook": 0.006783,
+        "G_sobel": 10.8458,
+        "sharpness_G": 0.006783,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.0
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "metrics_after_m2": {
         "mu": 146.0698,
+        "mu_norm": 0.5728,
         "sigma2": 2324.6339,
+        "sigma2_norm": 0.0357,
         "sigma": 48.2145,
         "entropy_E": 4.8817,
-        "sharpness_G": 59.1187,
+        "G_textbook": 0.037313,
+        "G_sobel": 59.4874,
+        "sharpness_G": 0.037313,
         "dark_pixel_pct": 2.4,
-        "bright_pixel_pct": 3.2
+        "bright_pixel_pct": 3.2,
+        "saturated_pixel_pct": 4.39
+      },
+      "diagnostics_m2": {
+        "entropy_delta_valid": -0.17,
+        "saturated_pixel_pct_valid": 4.39,
+        "scoring_info_D": {
+          "selected_id": 9,
+          "score": 1.7836,
+          "local_contrast": 158.42,
+          "rim_touch_ratio": 0.0,
+          "dist_center_norm": 0.118,
+          "num_candidates_raw": 19
+        }
       },
       "roi_stats": {
-        "roi_pixels": 12555,
+        "roi_pixels": 2843,
         "total_pixels": 50176,
-        "roi_area_pct_total": 25.02,
-        "roi_area_pct_valid_skin": 25.02
+        "roi_area_pct_total": 5.67,
+        "roi_area_pct_valid_skin": 5.67,
+        "num_connected_components": 1
+      },
+      "roi_ablation_abcd": {
+        "A_legacy_percentile": {
+          "roi_pixels": 12555,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 25.02,
+          "roi_area_pct_valid_skin": 25.02,
+          "num_connected_components": 102
+        },
+        "B_valid_fov_slicing": {
+          "roi_pixels": 12555,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 25.02,
+          "roi_area_pct_valid_skin": 25.02,
+          "num_connected_components": 102
+        },
+        "C_valid_fov_otsu": {
+          "roi_pixels": 19059,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 37.98,
+          "roi_area_pct_valid_skin": 37.98,
+          "num_connected_components": 32
+        },
+        "D_otsu_morph_scored": {
+          "roi_pixels": 2843,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 5.67,
+          "roi_area_pct_valid_skin": 5.67,
+          "num_connected_components": 1
+        }
       },
       "artifacts": {
         "photo_npy": "02_photo.npy",
@@ -283,14 +538,40 @@
         224
       ],
       "dtype": "uint8",
+      "vignette_info": {
+        "has_vignette": false,
+        "vignette_border_pct": 0.0,
+        "valid_fov_pct": 100.0,
+        "dark_thresh": 25,
+        "erode_margin_px": 0
+      },
       "metrics": {
         "mu": 198.7741,
+        "mu_norm": 0.7795,
         "sigma2": 96.7786,
+        "sigma2_norm": 0.0015,
         "sigma": 9.8376,
         "entropy_E": 4.5348,
-        "sharpness_G": 8.1271,
+        "G_textbook": 0.005348,
+        "G_sobel": 8.1705,
+        "sharpness_G": 0.005348,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.0
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
+      },
+      "metrics_full_image": {
+        "mu": 198.7741,
+        "mu_norm": 0.7795,
+        "sigma2": 96.7786,
+        "sigma2_norm": 0.0015,
+        "sigma": 9.8376,
+        "entropy_E": 4.5348,
+        "G_textbook": 0.005348,
+        "G_sobel": 8.1271,
+        "sharpness_G": 0.005348,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "diagnosis": {
         "status_tags": [
@@ -302,21 +583,25 @@
         "primary_status": "qua_sang",
         "is_standard_ok": false,
         "recommended_actions": [
-          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
-          "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+          "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.0) de nen vung loa sang",
+          "Module 2-3: dung Keo dan tuong phan (2%-98%) va Masked Histogram / CLAHE",
           "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
-          "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+          "Module 3: can bang Histogram cuc bo trong vung hop le de mo rong dai muc xam"
         ],
         "thresholds_used": {
           "dark_mu_max": 85.0,
           "bright_mu_min": 185.0,
           "low_contrast_var_max": 400.0,
-          "blur_grad_max": 18.0,
-          "low_entropy_max": 5.5
+          "blur_g_textbook_max": 0.014,
+          "blur_grad_max": 0.014,
+          "blur_grad_sobel_max": 18.0,
+          "low_entropy_max": 5.5,
+          "vignette_border_pct_min": 1.5
         }
       },
       "artifacts": {
         "gray_npy": "01_gray.npy",
+        "valid_mask_png": "01_valid_mask.png",
         "baseline_json": "qa_baseline.json"
       }
     },
@@ -337,31 +622,86 @@
         "slice_bounds_AB": [
           0,
           140
-        ]
+        ],
+        "otsu_threshold": 119,
+        "roi_method_selected": "D"
       },
       "metrics_before_m1": {
         "mu": 198.7741,
+        "mu_norm": 0.7795,
         "sigma2": 96.7786,
+        "sigma2_norm": 0.0015,
         "sigma": 9.8376,
         "entropy_E": 4.5348,
-        "sharpness_G": 8.1271,
+        "G_textbook": 0.005348,
+        "G_sobel": 8.1705,
+        "sharpness_G": 0.005348,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.0
+        "bright_pixel_pct": 0.0,
+        "saturated_pixel_pct": 0.0
       },
       "metrics_after_m2": {
         "mu": 201.3811,
+        "mu_norm": 0.7897,
         "sigma2": 1875.8918,
+        "sigma2_norm": 0.0288,
         "sigma": 43.3116,
         "entropy_E": 4.3952,
-        "sharpness_G": 41.3883,
+        "G_textbook": 0.027442,
+        "G_sobel": 41.587,
+        "sharpness_G": 0.027442,
         "dark_pixel_pct": 2.21,
-        "bright_pixel_pct": 9.62
+        "bright_pixel_pct": 9.62,
+        "saturated_pixel_pct": 4.38
+      },
+      "diagnostics_m2": {
+        "entropy_delta_valid": -0.1396,
+        "saturated_pixel_pct_valid": 4.38,
+        "scoring_info_D": {
+          "selected_id": 1,
+          "score": 1.7228,
+          "local_contrast": 148.78,
+          "rim_touch_ratio": 0.0,
+          "dist_center_norm": 0.073,
+          "num_candidates_raw": 1
+        }
       },
       "roi_stats": {
-        "roi_pixels": 2298,
+        "roi_pixels": 1957,
         "total_pixels": 50176,
-        "roi_area_pct_total": 4.58,
-        "roi_area_pct_valid_skin": 4.58
+        "roi_area_pct_total": 3.9,
+        "roi_area_pct_valid_skin": 3.9,
+        "num_connected_components": 1
+      },
+      "roi_ablation_abcd": {
+        "A_legacy_percentile": {
+          "roi_pixels": 2298,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 4.58,
+          "roi_area_pct_valid_skin": 4.58,
+          "num_connected_components": 41
+        },
+        "B_valid_fov_slicing": {
+          "roi_pixels": 2298,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 4.58,
+          "roi_area_pct_valid_skin": 4.58,
+          "num_connected_components": 41
+        },
+        "C_valid_fov_otsu": {
+          "roi_pixels": 1961,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 3.91,
+          "roi_area_pct_valid_skin": 3.91,
+          "num_connected_components": 1
+        },
+        "D_otsu_morph_scored": {
+          "roi_pixels": 1957,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 3.9,
+          "roi_area_pct_valid_skin": 3.9,
+          "num_connected_components": 1
+        }
       },
       "artifacts": {
         "photo_npy": "02_photo.npy",
@@ -378,14 +718,40 @@
         224
       ],
       "dtype": "uint8",
+      "vignette_info": {
+        "has_vignette": false,
+        "vignette_border_pct": 0.0,
+        "valid_fov_pct": 100.0,
+        "dark_thresh": 25,
+        "erode_margin_px": 0
+      },
       "metrics": {
         "mu": 143.8412,
+        "mu_norm": 0.5641,
         "sigma2": 1139.8145,
+        "sigma2_norm": 0.0175,
         "sigma": 33.7611,
         "entropy_E": 7.0942,
-        "sharpness_G": 44.1904,
+        "G_textbook": 0.02734,
+        "G_sobel": 44.524,
+        "sharpness_G": 0.02734,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.09
+        "bright_pixel_pct": 0.09,
+        "saturated_pixel_pct": 0.0
+      },
+      "metrics_full_image": {
+        "mu": 143.8412,
+        "mu_norm": 0.5641,
+        "sigma2": 1139.8145,
+        "sigma2_norm": 0.0175,
+        "sigma": 33.7611,
+        "entropy_E": 7.0942,
+        "G_textbook": 0.02734,
+        "G_sobel": 44.1904,
+        "sharpness_G": 0.02734,
+        "dark_pixel_pct": 0.0,
+        "bright_pixel_pct": 0.09,
+        "saturated_pixel_pct": 0.0
       },
       "diagnosis": {
         "status_tags": [
@@ -400,12 +766,16 @@
           "dark_mu_max": 85.0,
           "bright_mu_min": 185.0,
           "low_contrast_var_max": 400.0,
-          "blur_grad_max": 18.0,
-          "low_entropy_max": 5.5
+          "blur_g_textbook_max": 0.014,
+          "blur_grad_max": 0.014,
+          "blur_grad_sobel_max": 18.0,
+          "low_entropy_max": 5.5,
+          "vignette_border_pct_min": 1.5
         }
       },
       "artifacts": {
         "gray_npy": "01_gray.npy",
+        "valid_mask_png": "01_valid_mask.png",
         "baseline_json": "qa_baseline.json"
       }
     },
@@ -426,31 +796,86 @@
         "slice_bounds_AB": [
           0,
           97
-        ]
+        ],
+        "otsu_threshold": 130,
+        "roi_method_selected": "D"
       },
       "metrics_before_m1": {
         "mu": 143.8412,
+        "mu_norm": 0.5641,
         "sigma2": 1139.8145,
+        "sigma2_norm": 0.0175,
         "sigma": 33.7611,
         "entropy_E": 7.0942,
-        "sharpness_G": 44.1904,
+        "G_textbook": 0.02734,
+        "G_sobel": 44.524,
+        "sharpness_G": 0.02734,
         "dark_pixel_pct": 0.0,
-        "bright_pixel_pct": 0.09
+        "bright_pixel_pct": 0.09,
+        "saturated_pixel_pct": 0.0
       },
       "metrics_after_m2": {
         "mu": 137.1965,
+        "mu_norm": 0.538,
         "sigma2": 3620.2384,
+        "sigma2_norm": 0.0557,
         "sigma": 60.1684,
         "entropy_E": 6.9068,
-        "sharpness_G": 78.6702,
+        "G_textbook": 0.048562,
+        "G_sobel": 79.3068,
+        "sharpness_G": 0.048562,
         "dark_pixel_pct": 3.25,
-        "bright_pixel_pct": 3.53
+        "bright_pixel_pct": 3.53,
+        "saturated_pixel_pct": 4.04
+      },
+      "diagnostics_m2": {
+        "entropy_delta_valid": -0.1874,
+        "saturated_pixel_pct_valid": 4.04,
+        "scoring_info_D": {
+          "selected_id": 2,
+          "score": 1.3485,
+          "local_contrast": 81.12,
+          "rim_touch_ratio": 0.0,
+          "dist_center_norm": 0.357,
+          "num_candidates_raw": 9
+        }
       },
       "roi_stats": {
-        "roi_pixels": 12848,
+        "roi_pixels": 13804,
         "total_pixels": 50176,
-        "roi_area_pct_total": 25.61,
-        "roi_area_pct_valid_skin": 25.61
+        "roi_area_pct_total": 27.51,
+        "roi_area_pct_valid_skin": 27.51,
+        "num_connected_components": 1
+      },
+      "roi_ablation_abcd": {
+        "A_legacy_percentile": {
+          "roi_pixels": 12848,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 25.61,
+          "roi_area_pct_valid_skin": 25.61,
+          "num_connected_components": 113
+        },
+        "B_valid_fov_slicing": {
+          "roi_pixels": 12848,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 25.61,
+          "roi_area_pct_valid_skin": 25.61,
+          "num_connected_components": 113
+        },
+        "C_valid_fov_otsu": {
+          "roi_pixels": 21658,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 43.16,
+          "roi_area_pct_valid_skin": 43.16,
+          "num_connected_components": 18
+        },
+        "D_otsu_morph_scored": {
+          "roi_pixels": 13804,
+          "total_pixels": 50176,
+          "roi_area_pct_total": 27.51,
+          "roi_area_pct_valid_skin": 27.51,
+          "num_connected_components": 1
+        }
       },
       "artifacts": {
         "photo_npy": "02_photo.npy",

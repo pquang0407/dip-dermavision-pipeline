@@ -6,36 +6,66 @@
     224
   ],
   "dtype": "uint8",
+  "vignette_info": {
+    "has_vignette": true,
+    "vignette_border_pct": 67.47,
+    "valid_fov_pct": 26.97,
+    "dark_thresh": 25,
+    "erode_margin_px": 5
+  },
   "metrics": {
+    "mu": 185.0605,
+    "mu_norm": 0.7257,
+    "sigma2": 575.467,
+    "sigma2_norm": 0.0088,
+    "sigma": 23.9889,
+    "entropy_E": 6.5601,
+    "G_textbook": 0.025428,
+    "G_sobel": 40.4077,
+    "sharpness_G": 0.025428,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_full_image": {
     "mu": 58.5308,
+    "mu_norm": 0.2295,
     "sigma2": 6579.5694,
+    "sigma2_norm": 0.1012,
     "sigma": 81.1145,
     "entropy_E": 4.2341,
-    "sharpness_G": 22.7628,
+    "G_textbook": 0.012671,
+    "G_sobel": 22.7628,
+    "sharpness_G": 0.012671,
     "dark_pixel_pct": 66.82,
-    "bright_pixel_pct": 0.0
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
   },
   "diagnosis": {
     "status_tags": [
-      "qua_toi",
-      "thong_tin_thap"
+      "co_vien_den_ong_kinh",
+      "qua_sang"
     ],
-    "primary_status": "qua_toi",
+    "primary_status": "co_vien_den_ong_kinh",
     "is_standard_ok": false,
     "recommended_actions": [
-      "Module 2: dung Gamma < 1 (vd: gamma=0.5-0.7) hoac Logarit de nang sang",
-      "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+      "Module 2-3: dung 01_valid_mask.png loai vien den (67.5%) truoc khi tinh Gamma, Stretch va Histogram",
+      "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.0) de nen vung loa sang"
     ],
     "thresholds_used": {
       "dark_mu_max": 85.0,
       "bright_mu_min": 185.0,
       "low_contrast_var_max": 400.0,
-      "blur_grad_max": 18.0,
-      "low_entropy_max": 5.5
+      "blur_g_textbook_max": 0.014,
+      "blur_grad_max": 0.014,
+      "blur_grad_sobel_max": 18.0,
+      "low_entropy_max": 5.5,
+      "vignette_border_pct_min": 1.5
     }
   },
   "artifacts": {
     "gray_npy": "01_gray.npy",
+    "valid_mask_png": "01_valid_mask.png",
     "baseline_json": "qa_baseline.json"
   }
 }

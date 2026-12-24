@@ -1,20 +1,26 @@
-"""Module 2: Photometric Enhancement & ROI Slicing (White-box NumPy + LUT).
+"""Module 2: Photometric Enhancement & ROI Extraction (White-box NumPy + LUT + A/B/C/D Ablation).
 
-Syllabus deliverables:
-- Input : 01_gray.npy, qa_baseline.json (from Module 1)
-- Core  : Pure NumPy White-box implementations using 256-entry Look-Up Tables (LUT):
-            1. Image Negative (s = 255 - r)
-            2. Logarithmic transform (s = c * log(1 + r))
-            3. Gamma / Power-law transform (s = 255 * (r / 255)^gamma)
-            4. Contrast Stretching (2% - 98% percentile linear piecewise LUT)
-            5. Intensity-Level Slicing Type 1 (binary mask) & Type 2 (preserve bg)
-- Verify: White-box verification on small 4x4 textbook matrices + LUT speedup benchmark
-- Metric: Compute ROI area percentage (%) from 02_roi_mask.png & compare (mu, var, E, G)
+Upgraded to fix vignette leakage and fragmented percentile ROI while preserving all
+required textbook LUT point/piecewise transforms:
+- Input : 01_gray.npy, 01_valid_mask.png, qa_baseline.json (from Module 1)
+- Core  :
+    1. Pure NumPy 256-entry Look-Up Tables (LUT):
+       Negative, Logarithmic, Gamma, Contrast Stretching (2%-98% on valid FOV),
+       Intensity-Level Slicing Type 1 (binary) & Type 2 (preserve background)
+    2. Pure NumPy Classical ROI Pipeline with 4-method Ablation (A, B, C, D):
+       - Method A: Legacy Gamma + Stretch + 25th-percentile Slicing (gray < 15 cut)
+       - Method B: Valid-FOV mask + Valid-FOV Adaptive Gamma + Stretch + Slicing
+       - Method C: Method B + Pure-NumPy Otsu Thresholding inside valid FOV
+       - Method D (Primary): Method C + Pure-NumPy Morphological Opening/Closing
+         + Hole Filling + Connected-Component Candidate Scoring (local ring contrast,
+         border-touch penalty, area plausibility, gentle interior prior)
+- Verify: White-box verification on small textbook matrices (LUT + Otsu + Morphology) + LUT benchmark
 - Output: 02_photo.npy, 02_roi_mask.png, m02_metrics.json
 """
 
 from __future__ import annotations
 
+from collections import deque
 import json
 import time
 from pathlib import Path
@@ -23,7 +29,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from modules.m01_quality import compute_quality_metrics
+from modules.m01_quality import compute_quality_metrics, conv2d_same_reflect_whitebox
 
 
 # ---------------------------------------------------------------------------
@@ -39,16 +45,14 @@ def apply_lut_whitebox(gray: np.ndarray, lut: np.ndarray) -> np.ndarray:
 
 def build_negative_lut() -> np.ndarray:
     """Negative transform LUT: s = 255 - r."""
-    r = np.arange(256, dtype=np.int32)
-    return (255 - r).astype(np.uint8)
+    return (255 - np.arange(256, dtype=np.int32)).astype(np.uint8)
 
 
 def build_log_lut(c: float | None = None) -> np.ndarray:
     """Logarithmic transform LUT: s = c * log(1 + r)."""
     r = np.arange(256, dtype=np.float64)
     scale = (255.0 / np.log1p(255.0)) if c is None else float(c)
-    s = scale * np.log1p(r)
-    return np.clip(np.rint(s), 0, 255).astype(np.uint8)
+    return np.clip(np.rint(scale * np.log1p(r)), 0, 255).astype(np.uint8)
 
 
 def build_gamma_lut(gamma: float) -> np.ndarray:
@@ -56,20 +60,20 @@ def build_gamma_lut(gamma: float) -> np.ndarray:
     if gamma <= 0:
         raise ValueError("gamma must be positive")
     r = np.arange(256, dtype=np.float64) / 255.0
-    s = 255.0 * np.power(r, float(gamma))
-    return np.clip(np.rint(s), 0, 255).astype(np.uint8)
+    return np.clip(np.rint(255.0 * np.power(r, float(gamma))), 0, 255).astype(np.uint8)
 
 
 def build_contrast_stretch_lut(
     gray: np.ndarray,
     p_low: float = 2.0,
     p_high: float = 98.0,
+    valid_mask: np.ndarray | None = None,
     ignore_dark_border: bool = False,
 ) -> tuple[np.ndarray, float, float]:
-    """Build piecewise-linear Contrast Stretching LUT mapping [r_low, r_high] -> [0, 255].
-    If ignore_dark_border=True (e.g., dermoscopy vignette), compute percentiles on valid pixels >= 15.
-    """
-    if ignore_dark_border:
+    """Build piecewise-linear Contrast Stretching LUT mapping [r_low, r_high] -> [0, 255]."""
+    if valid_mask is not None and np.sum(valid_mask > 0) > 100:
+        sample = gray[valid_mask > 0]
+    elif ignore_dark_border:
         valid = gray[gray >= 15]
         sample = valid if valid.size > 100 else gray.ravel()
     else:
@@ -82,8 +86,7 @@ def build_contrast_stretch_lut(
         return r.astype(np.uint8), r_low, r_high
 
     s = (r - r_low) * (255.0 / (r_high - r_low))
-    lut = np.clip(np.rint(s), 0, 255).astype(np.uint8)
-    return lut, r_low, r_high
+    return np.clip(np.rint(s), 0, 255).astype(np.uint8), r_low, r_high
 
 
 def build_intensity_slice_lut(
@@ -107,7 +110,6 @@ def build_intensity_slice_lut(
     return s.astype(np.uint8)
 
 
-# Convenience wrappers
 def negative_transform(gray: np.ndarray) -> np.ndarray:
     return apply_lut_whitebox(gray, build_negative_lut())
 
@@ -124,10 +126,11 @@ def contrast_stretch(
     gray: np.ndarray,
     p_low: float = 2.0,
     p_high: float = 98.0,
+    valid_mask: np.ndarray | None = None,
     ignore_dark_border: bool = False,
 ) -> tuple[np.ndarray, float, float]:
     lut, r_low, r_high = build_contrast_stretch_lut(
-        gray, p_low=p_low, p_high=p_high, ignore_dark_border=ignore_dark_border
+        gray, p_low=p_low, p_high=p_high, valid_mask=valid_mask, ignore_dark_border=ignore_dark_border
     )
     return apply_lut_whitebox(gray, lut), r_low, r_high
 
@@ -137,65 +140,363 @@ def intensity_slice(gray: np.ndarray, low: int, high: int, mode: int = 1) -> np.
 
 
 # ---------------------------------------------------------------------------
-# 2. Adaptive Dermoscopy Enhancement & ROI Extraction
+# 2. Pure NumPy Classical Otsu, Morphology & Connected Components
+# ---------------------------------------------------------------------------
+
+def gaussian_smooth_5x5_whitebox(gray: np.ndarray) -> np.ndarray:
+    """Pure NumPy 5x5 binomial Gaussian approximation for pre-thresholding noise suppression."""
+    k1d = np.array([1.0, 4.0, 6.0, 4.0, 1.0], dtype=np.float64) / 16.0
+    k2d = np.outer(k1d, k1d)
+    return np.clip(np.rint(conv2d_same_reflect_whitebox(gray, k2d)), 0, 255).astype(np.uint8)
+
+
+def otsu_threshold_whitebox(gray: np.ndarray, valid_mask: np.ndarray | None = None) -> int:
+    """Pure NumPy Otsu thresholding maximizing between-class variance inside valid_mask."""
+    vals = gray[valid_mask > 0] if (valid_mask is not None and np.any(valid_mask > 0)) else gray.ravel()
+    hist = np.bincount(vals.astype(np.uint8), minlength=256).astype(np.float64)
+    total = float(np.sum(hist))
+    if total == 0:
+        return 128
+
+    probs = hist / total
+    bins = np.arange(256, dtype=np.float64)
+    omega0 = np.cumsum(probs)
+    omega1 = 1.0 - omega0
+    mu_cum = np.cumsum(probs * bins)
+    mu_total = mu_cum[-1]
+
+    valid = (omega0 > 1e-12) & (omega1 > 1e-12)
+    sigma_b2 = np.zeros(256, dtype=np.float64)
+    mu0 = np.zeros(256, dtype=np.float64)
+    mu1 = np.zeros(256, dtype=np.float64)
+    mu0[valid] = mu_cum[valid] / omega0[valid]
+    mu1[valid] = (mu_total - mu_cum[valid]) / omega1[valid]
+    sigma_b2[valid] = omega0[valid] * omega1[valid] * ((mu0[valid] - mu1[valid]) ** 2)
+
+    return int(np.argmax(sigma_b2))
+
+
+def binary_erode_whitebox(mask_u8: np.ndarray, ksize: int = 3) -> np.ndarray:
+    r = ksize // 2
+    m = mask_u8 > 0
+    h, w = m.shape
+    padded = np.pad(m, ((r, r), (r, r)), mode="constant", constant_values=False)
+    out = np.ones((h, w), dtype=bool)
+    for dy in range(ksize):
+        for dx in range(ksize):
+            out &= padded[dy:dy + h, dx:dx + w]
+    return np.where(out, np.uint8(255), np.uint8(0))
+
+
+def binary_dilate_whitebox(mask_u8: np.ndarray, ksize: int = 3) -> np.ndarray:
+    r = ksize // 2
+    m = mask_u8 > 0
+    h, w = m.shape
+    padded = np.pad(m, ((r, r), (r, r)), mode="constant", constant_values=False)
+    out = np.zeros((h, w), dtype=bool)
+    for dy in range(ksize):
+        for dx in range(ksize):
+            out |= padded[dy:dy + h, dx:dx + w]
+    return np.where(out, np.uint8(255), np.uint8(0))
+
+
+def binary_open_whitebox(mask_u8: np.ndarray, ksize: int = 3) -> np.ndarray:
+    return binary_dilate_whitebox(binary_erode_whitebox(mask_u8, ksize), ksize)
+
+
+def binary_close_whitebox(mask_u8: np.ndarray, ksize: int = 5) -> np.ndarray:
+    return binary_erode_whitebox(binary_dilate_whitebox(mask_u8, ksize), ksize)
+
+
+def fill_holes_whitebox(mask_u8: np.ndarray) -> np.ndarray:
+    """Fill internal holes in binary mask via border-seeded background BFS."""
+    fg = mask_u8 > 0
+    h, w = fg.shape
+    bg_ext = np.zeros((h, w), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if not fg[y, x] and not bg_ext[y, x]:
+                bg_ext[y, x] = True
+                q.append((y, x))
+    for y in range(1, h - 1):
+        for x in (0, w - 1):
+            if not fg[y, x] and not bg_ext[y, x]:
+                bg_ext[y, x] = True
+                q.append((y, x))
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < h and 0 <= nx < w and not fg[ny, nx] and not bg_ext[ny, nx]:
+                bg_ext[ny, nx] = True
+                q.append((ny, nx))
+    return np.where(~bg_ext, np.uint8(255), np.uint8(0))
+
+
+def connected_components_whitebox(mask_u8: np.ndarray) -> tuple[np.ndarray, list[dict[str, Any]]]:
+    """4-connected component labeling via pure Python/NumPy BFS."""
+    fg = mask_u8 > 0
+    h, w = fg.shape
+    labels = np.zeros((h, w), dtype=np.int32)
+    stats: list[dict[str, Any]] = []
+    cid = 0
+
+    for y in range(h):
+        for x in range(w):
+            if fg[y, x] and labels[y, x] == 0:
+                cid += 1
+                q: deque[tuple[int, int]] = deque([(y, x)])
+                labels[y, x] = cid
+                area = 0
+                sum_y = 0.0
+                sum_x = 0.0
+                border_px = 0
+                while q:
+                    cy, cx = q.popleft()
+                    area += 1
+                    sum_y += cy
+                    sum_x += cx
+                    if cy == 0 or cy == h - 1 or cx == 0 or cx == w - 1:
+                        border_px += 1
+                    for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                        if 0 <= ny < h and 0 <= nx < w and fg[ny, nx] and labels[ny, nx] == 0:
+                            labels[ny, nx] = cid
+                            q.append((ny, nx))
+                stats.append({
+                    "id": cid,
+                    "area": area,
+                    "cy": sum_y / area,
+                    "cx": sum_x / area,
+                    "border_px": border_px,
+                })
+    return labels, stats
+
+
+def select_best_lesion_component(
+    mask_u8: np.ndarray,
+    photo: np.ndarray,
+    valid_mask: np.ndarray,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Method D candidate scoring: select the most plausible lesion component using
+    local skin-ring contrast, boundary-contact penalty, area plausibility, and gentle interior prior.
+    """
+    h, w = mask_u8.shape
+    valid_bool = valid_mask > 0
+    valid_area = max(int(np.sum(valid_bool)), 1)
+    # Identify outer boundary pixels of the valid FOV (both image edges and vignette rim)
+    valid_inner = binary_erode_whitebox(valid_mask, ksize=5) > 0
+    fov_rim = valid_bool & (~valid_inner)
+
+    labels, stats = connected_components_whitebox(mask_u8)
+    if not stats:
+        return np.zeros_like(mask_u8), {"num_candidates": 0, "selected_id": 0, "score": 0.0}
+
+    min_area = max(int(0.005 * valid_area), 25)
+    max_area = int(0.75 * valid_area)
+    best_id = 0
+    best_score = -1e9
+    best_detail: dict[str, Any] = {}
+
+    cy0, cx0 = h / 2.0, w / 2.0
+    max_dist = float(np.hypot(cy0, cx0))
+
+    for st in stats:
+        area = st["area"]
+        if area < min_area or area > max_area:
+            continue
+        comp_bool = labels == st["id"]
+        comp_u8 = np.where(comp_bool, np.uint8(255), np.uint8(0))
+
+        # 1. Local contrast against surrounding skin ring (dilate 15x15 minus comp)
+        ring = (binary_dilate_whitebox(comp_u8, ksize=15) > 0) & (~comp_bool) & valid_bool
+        mu_in = float(np.mean(photo[comp_bool]))
+        mu_ring = float(np.mean(photo[ring])) if np.any(ring) else float(np.mean(photo[valid_bool]))
+        local_contrast = max(mu_ring - mu_in, 0.0) / 255.0  # darker than surrounding skin -> higher
+
+        # 2. Boundary contact ratio (fraction of component pixels touching FOV rim / image edge)
+        rim_touch_ratio = float(np.sum(comp_bool & fov_rim) / area)
+        # Also check perimeter contact
+        edge_touch_ratio = float(st["border_px"] / max(np.sqrt(area), 1.0))
+
+        # 3. Gentle centrality score (allows off-center lesions while penalizing corner artifacts)
+        dist_norm = float(np.hypot(st["cy"] - cy0, st["cx"] - cx0) / max_dist)
+        center_score = max(1.0 - 0.85 * dist_norm, 0.1)
+
+        # 4. Area plausibility (log-scaled so medium/large lesions beat tiny specks without blindly picking huge bg)
+        area_ratio = area / valid_area
+        area_score = float(np.sqrt(min(area_ratio, 0.45) / 0.45))
+
+        score = (
+            1.60 * local_contrast
+            + 0.70 * center_score
+            + 0.45 * area_score
+            - 2.20 * rim_touch_ratio
+            - 0.25 * min(edge_touch_ratio, 2.0)
+        )
+        if score > best_score:
+            best_score = score
+            best_id = st["id"]
+            best_detail = {
+                "selected_id": best_id,
+                "score": round(score, 4),
+                "local_contrast": round(local_contrast * 255.0, 2),
+                "rim_touch_ratio": round(rim_touch_ratio, 4),
+                "dist_center_norm": round(dist_norm, 3),
+                "num_candidates_raw": len(stats),
+            }
+
+    if best_id == 0:
+        # Fallback to largest component if none passed min/max area filter
+        largest = max(stats, key=lambda d: d["area"])
+        best_id = largest["id"]
+        best_detail = {"selected_id": best_id, "score": 0.0, "num_candidates_raw": len(stats), "fallback": "largest"}
+
+    out_mask = np.where(labels == best_id, np.uint8(255), np.uint8(0))
+    return out_mask, best_detail
+
+
+# ---------------------------------------------------------------------------
+# 3. Adaptive Dermoscopy Enhancement & 4-Method ROI Ablation (A, B, C, D)
 # ---------------------------------------------------------------------------
 
 def select_adaptive_gamma(qa_baseline: dict[str, Any]) -> float:
-    """Choose gamma automatically from Module 1 qa_baseline.json tags."""
+    """Choose gamma automatically from Module 1 VALID-FOV diagnosis (not distorted by black vignette)."""
     tags = qa_baseline.get("diagnosis", {}).get("status_tags", [])
-    mu = float(qa_baseline.get("metrics", {}).get("mu", 128.0))
-    dark_pct = float(qa_baseline.get("metrics", {}).get("dark_pixel_pct", 0.0))
+    mu_valid = float(qa_baseline.get("metrics", {}).get("mu", 128.0))
 
-    if "qua_toi" in tags and dark_pct < 30.0:
-        return 0.60
-    if "qua_toi" in tags and dark_pct >= 30.0:
-        # Dark vignette: moderate gamma < 1 lifts lesion details without blowing out bright skin
-        return 0.75
+    if "qua_toi" in tags:
+        return 0.65 if mu_valid < 65.0 else 0.75
     if "qua_sang" in tags:
-        return 1.80 if mu > 210.0 else 1.50
+        return 1.80 if mu_valid > 210.0 else 1.50
     return 1.00
 
 
-def estimate_lesion_slice_bounds(photo: np.ndarray, has_vignette: bool = False) -> tuple[int, int]:
-    """Estimate [A, B] intensity range of the darker skin lesion region on the enhanced image.
-    In dermoscopy, pigmented lesions are typically darker than surrounding healthy skin,
-    while vignette borders sit near [0..14].
-    """
-    valid = photo[photo >= 15] if has_vignette else photo.ravel()
+def estimate_lesion_slice_bounds(
+    photo: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+    has_vignette: bool = False,
+) -> tuple[int, int]:
+    """Estimate [A, B] intensity range of darker lesion tissue for textbook Intensity Slicing."""
+    if valid_mask is not None and np.sum(valid_mask > 0) > 100:
+        valid = photo[valid_mask > 0]
+        a = 0
+    elif has_vignette:
+        valid = photo[photo >= 15]
+        a = 15
+    else:
+        valid = photo.ravel()
+        a = 0
     if valid.size < 100:
-        return 15, 110
-    # Lower bound skips black vignette; upper bound targets darker ~25th percentile lesion tissue
-    a = 15 if has_vignette else 0
+        return a, 110
     b = int(np.clip(np.percentile(valid, 25.0), a + 15, 140))
     return a, b
 
 
-def compute_roi_area_stats(roi_mask: np.ndarray, raw_gray: np.ndarray | None = None) -> dict[str, float]:
-    """Compute ROI area percentage (%) from binary mask 02_roi_mask.png."""
+def compute_roi_area_stats(
+    roi_mask: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+    raw_gray: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Compute ROI area percentage (%) and connected component count from binary mask."""
     roi_pixels = int(np.sum(roi_mask > 0))
     total_pixels = int(roi_mask.size)
     roi_pct_total = float(roi_pixels / total_pixels * 100.0) if total_pixels > 0 else 0.0
 
-    roi_pct_valid_skin = roi_pct_total
-    if raw_gray is not None:
-        valid_skin = int(np.sum(raw_gray >= 15))
-        if valid_skin > 0:
-            roi_pct_valid_skin = float(roi_pixels / valid_skin * 100.0)
+    if valid_mask is not None and np.sum(valid_mask > 0) > 0:
+        valid_pixels = int(np.sum(valid_mask > 0))
+        roi_pct_valid = float(roi_pixels / valid_pixels * 100.0)
+    elif raw_gray is not None and np.sum(raw_gray >= 15) > 0:
+        roi_pct_valid = float(roi_pixels / int(np.sum(raw_gray >= 15)) * 100.0)
+    else:
+        roi_pct_valid = roi_pct_total
 
+    _, cc_stats = connected_components_whitebox(roi_mask)
     return {
         "roi_pixels": roi_pixels,
         "total_pixels": total_pixels,
         "roi_area_pct_total": round(roi_pct_total, 2),
-        "roi_area_pct_valid_skin": round(roi_pct_valid_skin, 2),
+        "roi_area_pct_valid_skin": round(roi_pct_valid, 2),
+        "num_connected_components": len(cc_stats),
+    }
+
+
+def run_roi_ablation_abcd(
+    gray: np.ndarray,
+    valid_mask: np.ndarray,
+    qa_base: dict[str, Any],
+    gamma_override: float | None = None,
+    p_low: float = 2.0,
+    p_high: float = 98.0,
+    slice_low: int | None = None,
+    slice_high: int | None = None,
+) -> dict[str, Any]:
+    """Run all 4 ROI strategies (A, B, C, D) for transparent ablation & defense."""
+    has_vignette = bool(qa_base.get("vignette_info", {}).get("has_vignette", False))
+
+    # --- Method A (Legacy): Full-image dark_pct >= 20% heuristic, gamma on full mu, percentile 25% ---
+    full_m = qa_base.get("metrics_full_image", qa_base["metrics"])
+    legacy_gamma = 0.75 if (full_m["mu"] < 85.0 and full_m["dark_pixel_pct"] >= 30.0) else (
+        0.60 if full_m["mu"] < 85.0 else (1.50 if full_m["mu"] > 185.0 else 1.00)
+    )
+    photo_a, _, _ = contrast_stretch(
+        gamma_transform(gray, legacy_gamma), p_low=p_low, p_high=p_high, ignore_dark_border=(full_m["dark_pixel_pct"] >= 20.0)
+    )
+    if full_m["dark_pixel_pct"] >= 20.0:
+        photo_a = np.where(gray < 15, np.uint8(0), photo_a).astype(np.uint8)
+    a_lo, a_hi = estimate_lesion_slice_bounds(photo_a, valid_mask=None, has_vignette=(full_m["dark_pixel_pct"] >= 20.0))
+    mask_a = intensity_slice(photo_a, a_lo, a_hi, mode=1)
+    if full_m["dark_pixel_pct"] >= 20.0:
+        mask_a = np.where(gray < 15, np.uint8(0), mask_a).astype(np.uint8)
+
+    # --- Method B (Valid-FOV + Valid-FOV Adaptive Gamma + Stretch + Slicing) ---
+    gamma_used = select_adaptive_gamma(qa_base) if gamma_override is None else float(gamma_override)
+    img_gamma = gamma_transform(gray, gamma=gamma_used)
+    img_photo, r_low, r_high = contrast_stretch(
+        img_gamma, p_low=p_low, p_high=p_high, valid_mask=valid_mask
+    )
+    img_photo = np.where(valid_mask > 0, img_photo, np.uint8(0)).astype(np.uint8)
+
+    auto_b_lo, auto_b_hi = estimate_lesion_slice_bounds(img_photo, valid_mask=valid_mask)
+    b_lo = auto_b_lo if slice_low is None else int(slice_low)
+    b_hi = auto_b_hi if slice_high is None else int(slice_high)
+    mask_b = intensity_slice(img_photo, b_lo, b_hi, mode=1)
+    mask_b = np.where(valid_mask > 0, mask_b, np.uint8(0)).astype(np.uint8)
+
+    # --- Method C (Method B enhanced photo + Gaussian 5x5 + Pure-NumPy Otsu inside valid_mask) ---
+    smooth_photo = gaussian_smooth_5x5_whitebox(img_photo)
+    otsu_t = otsu_threshold_whitebox(smooth_photo, valid_mask=valid_mask)
+    mask_c = np.where((valid_mask > 0) & (smooth_photo <= otsu_t), np.uint8(255), np.uint8(0))
+
+    # --- Method D (Primary: Method C + Morphology Opening 3x3 & Closing 5x5 + Hole Fill + Candidate Scoring) ---
+    morph_d = binary_open_whitebox(mask_c, ksize=3)
+    morph_d = binary_close_whitebox(morph_d, ksize=5)
+    morph_d = fill_holes_whitebox(morph_d)
+    morph_d = np.where(valid_mask > 0, morph_d, np.uint8(0)).astype(np.uint8)
+    mask_d, scoring_info = select_best_lesion_component(morph_d, img_photo, valid_mask)
+
+    return {
+        "photo": img_photo,
+        "gamma_used": round(gamma_used, 3),
+        "stretch_r_bounds": [round(r_low, 2), round(r_high, 2)],
+        "slice_bounds_AB": [b_lo, b_hi],
+        "otsu_threshold": int(otsu_t),
+        "scoring_info_D": scoring_info,
+        "masks": {"A": mask_a, "B": mask_b, "C": mask_c, "D": mask_d},
+        "ablation_stats": {
+            "A_legacy_percentile": compute_roi_area_stats(mask_a, valid_mask=valid_mask),
+            "B_valid_fov_slicing": compute_roi_area_stats(mask_b, valid_mask=valid_mask),
+            "C_valid_fov_otsu": compute_roi_area_stats(mask_c, valid_mask=valid_mask),
+            "D_otsu_morph_scored": compute_roi_area_stats(mask_d, valid_mask=valid_mask),
+        },
     }
 
 
 # ---------------------------------------------------------------------------
-# 3. White-box Textbook Verification & LUT Speed Benchmark
+# 4. White-box Textbook Verification & LUT Speed Benchmark
 # ---------------------------------------------------------------------------
 
 def verify_m02_whitebox_small_matrices() -> list[dict[str, Any]]:
-    """Verify Negative, Log, Gamma, Contrast Stretch, and Slicing Type 1 & 2 on 4x4 matrices."""
+    """Verify Negative, Log, Gamma, Contrast Stretch, Slicing Type 1 & 2, and Otsu on small matrices."""
     m = np.array([
         [  0,  50, 100, 150],
         [ 20,  80, 120, 200],
@@ -220,18 +521,31 @@ def verify_m02_whitebox_small_matrices() -> list[dict[str, Any]]:
     gm_exp = np.clip(np.rint(255.0 * np.power(m.astype(np.float64) / 255.0, 0.5)), 0, 255).astype(np.uint8)
     checks.append({"transform": "Gamma (gamma=0.5, LUT vs direct)", "max_abs_err": int(np.max(np.abs(gm.astype(int) - gm_exp.astype(int)))), "passed": bool(np.array_equal(gm, gm_exp))})
 
-    # 4. Contrast Stretch (0%-100% on [50..150] -> [0..255]: 70->51, 110->153 exact)
+    # 4. Contrast Stretch ([50..150]->[0..255]: 70->51, 110->153 exact)
     m_lowc = np.array([[50, 70], [110, 150]], dtype=np.uint8)
-    cs, rl, rh = contrast_stretch(m_lowc, p_low=0.0, p_high=100.0)
+    cs, _, _ = contrast_stretch(m_lowc, p_low=0.0, p_high=100.0)
     cs_exp = np.array([[0, 51], [153, 255]], dtype=np.uint8)
     checks.append({"transform": "Contrast Stretch ([50..150]->[0..255])", "max_abs_err": int(np.max(np.abs(cs.astype(int) - cs_exp.astype(int)))), "passed": bool(np.array_equal(cs, cs_exp))})
 
-    # 5. Intensity Slicing Type 1 & Type 2 on [80..150]
+    # 5. Intensity Slicing Type 1 & Type 2
     s1 = intensity_slice(m, 80, 150, mode=1)
     s1_exp = np.where((m >= 80) & (m <= 150), 255, 0).astype(np.uint8)
     s2 = intensity_slice(m, 80, 150, mode=2)
     s2_exp = np.where((m >= 80) & (m <= 150), 255, m).astype(np.uint8)
     checks.append({"transform": "Intensity Slicing Type 1 & Type 2", "max_abs_err": int(max(np.max(np.abs(s1.astype(int) - s1_exp.astype(int))), np.max(np.abs(s2.astype(int) - s2_exp.astype(int))))), "passed": bool(np.array_equal(s1, s1_exp) and np.array_equal(s2, s2_exp))})
+
+    # 6. Pure NumPy Otsu vs OpenCV Otsu on bimodal 4x4 matrix
+    m_bimodal = np.array([
+        [ 30,  35, 200, 210],
+        [ 32,  40, 205, 215],
+        [ 28,  38, 195, 220],
+        [ 35,  42, 202, 218],
+    ], dtype=np.uint8)
+    t_wb = otsu_threshold_whitebox(m_bimodal)
+    t_cv, _ = cv2.threshold(m_bimodal, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    # Both must cleanly separate [28..42] from [195..220]
+    ok_otsu = (42 <= t_wb < 195) and bool(np.array_equal(m_bimodal <= t_wb, m_bimodal <= int(t_cv)))
+    checks.append({"transform": "Otsu Thresholding (White-box vs OpenCV)", "max_abs_err": abs(int(t_wb) - int(t_cv)), "passed": ok_otsu})
 
     return checks
 
@@ -241,30 +555,27 @@ def benchmark_lut_speedup(shape: tuple[int, int] = (512, 512), gamma: float = 0.
     rng = np.random.default_rng(42)
     img = rng.integers(0, 256, size=shape, dtype=np.uint8)
 
-    # Direct float64 computation
     t0 = time.perf_counter()
     for _ in range(repeats):
         out_direct = np.clip(np.rint(255.0 * np.power(img.astype(np.float64) / 255.0, gamma)), 0, 255).astype(np.uint8)
-    t_direct = (time.perf_counter() - t0) / repeats * 1000.0  # ms
+    t_direct = (time.perf_counter() - t0) / repeats * 1000.0
 
-    # LUT computation (including LUT creation time)
     t1 = time.perf_counter()
     for _ in range(repeats):
         out_lut = gamma_transform(img, gamma=gamma)
-    t_lut = (time.perf_counter() - t1) / repeats * 1000.0  # ms
+    t_lut = (time.perf_counter() - t1) / repeats * 1000.0
 
-    exact_match = bool(np.array_equal(out_direct, out_lut))
     return {
         "shape": f"{shape[0]}x{shape[1]}",
         "direct_ms": round(t_direct, 3),
         "lut_ms": round(t_lut, 3),
         "speedup_x": round(t_direct / max(t_lut, 1e-6), 2),
-        "exact_bit_match": exact_match,
+        "exact_bit_match": bool(np.array_equal(out_direct, out_lut)),
     }
 
 
 # ---------------------------------------------------------------------------
-# 4. Module Entrypoint (Cumulative from Module 1 -> Outputs Module 2)
+# 5. Module Entrypoint (Cumulative from Module 1 -> Outputs Module 2)
 # ---------------------------------------------------------------------------
 
 def run_module2(
@@ -275,12 +586,13 @@ def run_module2(
     p_high: float = 98.0,
     slice_low: int | None = None,
     slice_high: int | None = None,
+    roi_method: str = "D",
 ) -> dict[str, Any]:
-    """Run Module 2 using Module 1 artifacts (01_gray.npy, qa_baseline.json)
+    """Run Module 2 using Module 1 artifacts (01_gray.npy, 01_valid_mask.png, qa_baseline.json)
     and export:
       - 02_photo.npy
-      - 02_roi_mask.png
-      - m02_metrics.json
+      - 02_roi_mask.png (selected method, default 'D'; or 'B' when slice_low/high are manually overridden)
+      - m02_metrics.json (including full A/B/C/D ablation comparison)
     """
     in_dir = Path(m1_dir)
     out_dir = in_dir if output_dir is None else Path(output_dir)
@@ -290,51 +602,63 @@ def run_module2(
     with open(in_dir / "qa_baseline.json", "r", encoding="utf-8") as f:
         qa_base = json.load(f)
 
-    dark_pct = float(qa_base["metrics"].get("dark_pixel_pct", 0.0))
-    has_vignette = dark_pct >= 20.0
+    valid_mask_path = in_dir / "01_valid_mask.png"
+    if valid_mask_path.exists():
+        valid_mask = cv2.imread(str(valid_mask_path), cv2.IMREAD_GRAYSCALE)
+    else:
+        valid_mask = np.full_like(gray, 255, dtype=np.uint8)
 
-    # Step 1: Adaptive Gamma (or user override for Live Tuning)
-    gamma_used = select_adaptive_gamma(qa_base) if gamma is None else float(gamma)
-    img_gamma = gamma_transform(gray, gamma=gamma_used)
+    # If user explicitly passes --slice-low or --slice-high in Live Tuning, use Method B to reflect manual slice bounds
+    method_key = "B" if (slice_low is not None or slice_high is not None) else roi_method.upper()
+    if method_key not in {"A", "B", "C", "D"}:
+        raise ValueError(f"roi_method must be one of A, B, C, D; got {method_key}")
 
-    # Step 2: Contrast Stretching (2%-98% LUT), ignoring dark vignette border if present
-    img_photo, r_low, r_high = contrast_stretch(
-        img_gamma, p_low=p_low, p_high=p_high, ignore_dark_border=has_vignette
+    res = run_roi_ablation_abcd(
+        gray=gray,
+        valid_mask=valid_mask,
+        qa_base=qa_base,
+        gamma_override=gamma,
+        p_low=p_low,
+        p_high=p_high,
+        slice_low=slice_low,
+        slice_high=slice_high,
     )
-    # Preserve dark vignette pixels as 0 so they don't become gray noise
-    if has_vignette:
-        img_photo = np.where(gray < 15, np.uint8(0), img_photo).astype(np.uint8)
 
-    # Step 3: Intensity Slicing Type 1 (binary ROI mask) & Type 2 (overlay)
-    auto_a, auto_b = estimate_lesion_slice_bounds(img_photo, has_vignette=has_vignette)
-    a_used = auto_a if slice_low is None else int(slice_low)
-    b_used = auto_b if slice_high is None else int(slice_high)
-    roi_mask = intensity_slice(img_photo, a_used, b_used, mode=1)
-    if has_vignette:
-        roi_mask = np.where(gray < 15, np.uint8(0), roi_mask).astype(np.uint8)
+    img_photo = res["photo"]
+    roi_mask = res["masks"][method_key]
 
-    # Save required syllabus artifacts
     photo_path = out_dir / "02_photo.npy"
     mask_path = out_dir / "02_roi_mask.png"
     np.save(photo_path, img_photo)
     cv2.imwrite(str(mask_path), roi_mask)
 
-    metrics_after = compute_quality_metrics(img_photo)
-    roi_stats = compute_roi_area_stats(roi_mask, raw_gray=gray)
+    metrics_after_valid = compute_quality_metrics(img_photo, valid_mask=valid_mask)
+    metrics_before_valid = qa_base["metrics"]
+    entropy_delta = round(metrics_after_valid["entropy_E"] - metrics_before_valid["entropy_E"], 4)
+
+    roi_stats = compute_roi_area_stats(roi_mask, valid_mask=valid_mask)
 
     payload = {
         "module": "M02_Photometric_and_ROI",
         "input_file": qa_base["input_file"],
         "params": {
-            "gamma": round(gamma_used, 3),
+            "gamma": res["gamma_used"],
             "stretch_percentiles": [p_low, p_high],
-            "stretch_r_bounds": [round(r_low, 2), round(r_high, 2)],
-            "has_vignette": has_vignette,
-            "slice_bounds_AB": [a_used, b_used],
+            "stretch_r_bounds": res["stretch_r_bounds"],
+            "has_vignette": bool(qa_base.get("vignette_info", {}).get("has_vignette", False)),
+            "slice_bounds_AB": res["slice_bounds_AB"],
+            "otsu_threshold": res["otsu_threshold"],
+            "roi_method_selected": method_key,
         },
-        "metrics_before_m1": qa_base["metrics"],
-        "metrics_after_m2": metrics_after,
+        "metrics_before_m1": metrics_before_valid,
+        "metrics_after_m2": metrics_after_valid,
+        "diagnostics_m2": {
+            "entropy_delta_valid": entropy_delta,
+            "saturated_pixel_pct_valid": metrics_after_valid["saturated_pixel_pct"],
+            "scoring_info_D": res["scoring_info_D"],
+        },
         "roi_stats": roi_stats,
+        "roi_ablation_abcd": res["ablation_stats"],
         "artifacts": {
             "photo_npy": photo_path.name,
             "roi_mask_png": mask_path.name,

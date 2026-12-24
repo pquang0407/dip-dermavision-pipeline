@@ -6,14 +6,40 @@
     224
   ],
   "dtype": "uint8",
+  "vignette_info": {
+    "has_vignette": false,
+    "vignette_border_pct": 0.0,
+    "valid_fov_pct": 100.0,
+    "dark_thresh": 25,
+    "erode_margin_px": 0
+  },
   "metrics": {
     "mu": 143.8412,
+    "mu_norm": 0.5641,
     "sigma2": 1139.8145,
+    "sigma2_norm": 0.0175,
     "sigma": 33.7611,
     "entropy_E": 7.0942,
-    "sharpness_G": 44.1904,
+    "G_textbook": 0.02734,
+    "G_sobel": 44.524,
+    "sharpness_G": 0.02734,
     "dark_pixel_pct": 0.0,
-    "bright_pixel_pct": 0.09
+    "bright_pixel_pct": 0.09,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_full_image": {
+    "mu": 143.8412,
+    "mu_norm": 0.5641,
+    "sigma2": 1139.8145,
+    "sigma2_norm": 0.0175,
+    "sigma": 33.7611,
+    "entropy_E": 7.0942,
+    "G_textbook": 0.02734,
+    "G_sobel": 44.1904,
+    "sharpness_G": 0.02734,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.09,
+    "saturated_pixel_pct": 0.0
   },
   "diagnosis": {
     "status_tags": [
@@ -28,12 +54,16 @@
       "dark_mu_max": 85.0,
       "bright_mu_min": 185.0,
       "low_contrast_var_max": 400.0,
-      "blur_grad_max": 18.0,
-      "low_entropy_max": 5.5
+      "blur_g_textbook_max": 0.014,
+      "blur_grad_max": 0.014,
+      "blur_grad_sobel_max": 18.0,
+      "low_entropy_max": 5.5,
+      "vignette_border_pct_min": 1.5
     }
   },
   "artifacts": {
     "gray_npy": "01_gray.npy",
+    "valid_mask_png": "01_valid_mask.png",
     "baseline_json": "qa_baseline.json"
   }
 }

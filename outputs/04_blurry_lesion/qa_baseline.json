@@ -6,14 +6,40 @@
     224
   ],
   "dtype": "uint8",
+  "vignette_info": {
+    "has_vignette": false,
+    "vignette_border_pct": 0.0,
+    "valid_fov_pct": 100.0,
+    "dark_thresh": 25,
+    "erode_margin_px": 0
+  },
   "metrics": {
     "mu": 198.7741,
+    "mu_norm": 0.7795,
     "sigma2": 96.7786,
+    "sigma2_norm": 0.0015,
     "sigma": 9.8376,
     "entropy_E": 4.5348,
-    "sharpness_G": 8.1271,
+    "G_textbook": 0.005348,
+    "G_sobel": 8.1705,
+    "sharpness_G": 0.005348,
     "dark_pixel_pct": 0.0,
-    "bright_pixel_pct": 0.0
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
+  },
+  "metrics_full_image": {
+    "mu": 198.7741,
+    "mu_norm": 0.7795,
+    "sigma2": 96.7786,
+    "sigma2_norm": 0.0015,
+    "sigma": 9.8376,
+    "entropy_E": 4.5348,
+    "G_textbook": 0.005348,
+    "G_sobel": 8.1271,
+    "sharpness_G": 0.005348,
+    "dark_pixel_pct": 0.0,
+    "bright_pixel_pct": 0.0,
+    "saturated_pixel_pct": 0.0
   },
   "diagnosis": {
     "status_tags": [
@@ -25,21 +51,25 @@
     "primary_status": "qua_sang",
     "is_standard_ok": false,
     "recommended_actions": [
-      "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.2) de nen vung loa sang",
-      "Module 2-3: dung Keo dan tuong phan (2%-98%) va CLAHE / Histogram Matching",
+      "Module 2: dung Gamma > 1 (vd: gamma=1.5-2.0) de nen vung loa sang",
+      "Module 2-3: dung Keo dan tuong phan (2%-98%) va Masked Histogram / CLAHE",
       "Module 5-6: dung loc thong cao Gaussian/Butterworth va lam net Laplacian",
-      "Module 3: can bang Histogram cuc bo de mo rong dai muc xam"
+      "Module 3: can bang Histogram cuc bo trong vung hop le de mo rong dai muc xam"
     ],
     "thresholds_used": {
       "dark_mu_max": 85.0,
       "bright_mu_min": 185.0,
       "low_contrast_var_max": 400.0,
-      "blur_grad_max": 18.0,
-      "low_entropy_max": 5.5
+      "blur_g_textbook_max": 0.014,
+      "blur_grad_max": 0.014,
+      "blur_grad_sobel_max": 18.0,
+      "low_entropy_max": 5.5,
+      "vignette_border_pct_min": 1.5
     }
   },
   "artifacts": {
     "gray_npy": "01_gray.npy",
+    "valid_mask_png": "01_valid_mask.png",
     "baseline_json": "qa_baseline.json"
   }
 }
