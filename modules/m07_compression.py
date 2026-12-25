@@ -56,13 +56,19 @@ def rle_encode_whitebox(arr: np.ndarray, order: str = "C") -> bytes:
 def rle_decode_whitebox(data: bytes) -> np.ndarray:
     """Decode RLE bytes back to exact 2D uint8 array."""
     h, w, order_flag = struct.unpack(">HHB", data[:5])
+    if order_flag not in (0,1) or (len(data)-5)%3:
+        raise ValueError("Invalid RLE header or run")
     order = "C" if order_flag == 0 else "F"
     out = np.empty(h * w, dtype=np.uint8)
     pos = 0
     for offset in range(5, len(data), 3):
         val, length = struct.unpack(">BH", data[offset:offset + 3])
+        if not length or pos + length > out.size:
+            raise ValueError("Invalid RLE count")
         out[pos:pos + length] = val
         pos += length
+    if pos != out.size:
+        raise ValueError("Incomplete RLE data")
     return out.reshape((h, w), order=order)
 
 
@@ -118,6 +124,8 @@ def huffman_encode_whitebox(arr: np.ndarray) -> bytes:
 def huffman_decode_whitebox(data: bytes) -> np.ndarray:
     """Decode self-contained Huffman bytes back to exact 2D uint8 image."""
     h, w, pad_bits, num_syms = struct.unpack(">HHBH", data[:7])
+    if pad_bits > 7 or not 1 <= num_syms <= 256:
+        raise ValueError("Invalid Huffman header")
     offset = 7
     freq_map: dict[int, int] = {}
     for _ in range(num_syms):
@@ -126,6 +134,10 @@ def huffman_decode_whitebox(data: bytes) -> np.ndarray:
         offset += 5
 
     codes = _build_huffman_codes(freq_map)
+    if len(freq_map)!=num_syms or sum(freq_map.values()) != h*w or not all(freq_map.values()):
+        raise ValueError("Invalid frequency table")
+    if sum(len(codes[k])*n for k,n in freq_map.items()) != 8*(len(data)-offset)-pad_bits:
+        raise ValueError("Invalid Huffman bit count")
     # Build fast decode trie
     root: dict[str, Any] = {}
     for sym, code in codes.items():
@@ -148,8 +160,8 @@ def huffman_decode_whitebox(data: bytes) -> np.ndarray:
             out[idx] = node["$"]
             idx += 1
             node = root
-            if idx == h * w:
-                break
+    if idx != h*w or node is not root:
+        raise ValueError("Incomplete Huffman data")
     return out.reshape((h, w))
 
 
@@ -190,6 +202,8 @@ def lzw_encode_whitebox(arr: np.ndarray, max_dict_size: int = 65535) -> bytes:
 def lzw_decode_whitebox(data: bytes, max_dict_size: int = 65535) -> np.ndarray:
     """Pure Python LZW lossless decoder back to exact 2D uint8 image."""
     h, w, n_codes = struct.unpack(">HHI", data[:8])
+    if len(data)!=8+2*n_codes or not 0 < n_codes <= h*w:
+        raise ValueError("Invalid LZW size")
     codes = np.frombuffer(data[8:8 + 2 * n_codes], dtype=">u2")
     if codes.size == 0:
         return np.zeros((h, w), dtype=np.uint8)
@@ -208,6 +222,8 @@ def lzw_decode_whitebox(data: bytes, max_dict_size: int = 65535) -> np.ndarray:
             entry = prev + prev[:1]
         else:
             raise ValueError(f"Corrupt LZW code: {c}")
+        if len(out)+len(entry)>h*w:
+            raise ValueError("LZW data exceeds image size")
         out.extend(entry)
         if next_code < max_dict_size:
             dictionary[next_code] = prev + entry[:1]
@@ -300,15 +316,23 @@ def pack_dermavision_archive(roi_rle: bytes, edge_rle: bytes, gray_bytes: bytes,
     return header + roi_rle + edge_rle + gray_bytes
 
 
-def unpack_dermavision_archive(archive_path: str | Path) -> dict[str, Any]:
+def unpack_dermavision_archive(archive_path: str | Path, *, max_pixels: int = 32_000_000) -> dict[str, Any]:
     """Read 07_archive.bin directly from disk and losslessly decode all 3 arrays."""
     raw = Path(archive_path).read_bytes()
+    if len(raw)<17:
+        raise ValueError("Incomplete archive header")
     magic, codec_id, n_roi, n_edge, n_gray = struct.unpack(">4sBIII", raw[:17])
     if magic != MAGIC_ARCHIVE:
         raise ValueError(f"Invalid archive magic: {magic!r}")
     p1 = 17 + n_roi
     p2 = p1 + n_edge
     p3 = p2 + n_gray
+    if codec_id not in (0, 1) or p3 != len(raw) or min(n_roi,n_edge,n_gray)<8:
+        raise ValueError("Invalid codec or archive length")
+    sizes = [struct.unpack_from(">HH",raw,start) for start in (17,p1,p2)]
+    h,w = sizes[0]
+    if len(set(sizes))!=1 or not 0<h*w<=max_pixels:
+        raise ValueError("Invalid image dimensions")
     roi_decoded = rle_decode_whitebox(raw[17:p1])
     edge_decoded = rle_decode_whitebox(raw[p1:p2])
     gray_codec = "Huffman" if codec_id == 0 else "LZW"

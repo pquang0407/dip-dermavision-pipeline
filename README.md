@@ -1,110 +1,122 @@
-# DermaVision — Classical Digital Image Processing Pipeline (Nhóm 2)
+<div align="center">
 
-**Tăng cường ảnh soi da (Dermoscopy) & Tách biên tổn thương da — Chuỗi xử lý ảnh khép kín 7 Module (White-box NumPy)**
+# DermaVision
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-1D3557?style=flat-square)
-![WhiteBox](https://img.shields.io/badge/Core-Pure%20NumPy%20White--box-0B7A75?style=flat-square)
-![Dataset](https://img.shields.io/badge/Data-ISIC%20Dermoscopy%20(5%20Raw%20%2B%20Ref)-2A9D8F?style=flat-square)
-![Progress](https://img.shields.io/badge/Progress-All%207%20Modules%20Completed-059669?style=flat-square)
+**Tăng cường ảnh soi da và tách biên vùng tổn thương**
 
----
+Xử lý ảnh số · Chủ đề 03 MedVision · Nhóm 02 · Đại học Thủy Lợi — Phân hiệu
 
-## 1. Tổng quan dự án
+[**Báo cáo PDF**](BaoCao_Nhom02.pdf) · [Bản Word](reports/BaoCao_Nhom02.docx) · [Ứng dụng](app.py) · [7 notebook](notebooks/) · [Kết quả](outputs/)
 
-**DermaVision** (Nhóm 2 — Chủ đề 03 MedVision) là **chuỗi xử lý ảnh số cổ điển khép kín gồm đủ 7 Module tích lũy (`M1 → M7`)** cho ảnh soi da (Dermoscopy — ISIC). Mọi thuật toán cốt lõi đều tự cài đặt bằng **NumPy/Python thuần (White-box)**, bám sát bài giảng Đinh Phú Hùng (2020) và kiểm chứng bằng **`33/33` bài kiểm tra White-box giáo trình** cùng **7 tệp kiểm thử đơn vị (`tests/test_m01..m07_whitebox.py`)**.
+![Đường bao trên năm ảnh soi da](outputs/m06_lesion_overlays.png)
+
+</div>
+
+**Một ảnh trông tối có thực sự thiếu sáng?** Ở ảnh 01, độ sáng trung bình toàn khung chỉ là **58,53**. Khi loại phần viền tối của ống kính, giá trị trong vùng hợp lệ lên tới **185,06**. DermaVision đo chất lượng trong vùng này trước khi chọn gamma, lọc nhiễu và tìm biên.
+
+| Ảnh thực nghiệm | Kiểm tra công thức | Cập nhật ROI ở M6 | Giải mã trùng khớp | Dung lượng giảm |
+|:---:|:---:|:---:|:---:|:---:|
+| 5 × 224² px | 33/33 | 2/5 ảnh | 15/15 mảng | 61,76% |
+
+> Dự án học phần về xử lý ảnh cổ điển. Đường bao là vùng do thuật toán đề xuất. Bộ ảnh chưa có mặt nạ chuyên gia để đánh giá độ chính xác phân vùng.
+
+## Mở phòng thực hành
+
+Chạy các lệnh sau trong PowerShell tại thư mục chứa `app.py`. Dự án đã được kiểm thử với Python 3.12. Nếu đã có môi trường `.venv` đầy đủ, chỉ cần lệnh cuối.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8505
+```
+
+Mở [DermaVision trên máy](http://127.0.0.1:8505). Chọn một trong năm tình huống hoặc tải ảnh JPG/PNG. Thanh bên nhóm tham số theo từng bước. Bảy tab hiển thị ảnh trung gian, đồ thị, kết quả nén và dữ liệu có thể tải về.
+
+- **Thử gamma** · Chọn ảnh 01, mở nhóm 02, tắt gamma tự động và đổi từ 1 sang 1,5. Quan sát μ sau kéo giãn.
+- **Thử cắt mức xám** · Chọn ROI B rồi thu hẹp khoảng [A, B]. So sánh số pixel được giữ lại.
+- **Thử lọc nhiễu** · Trong tab 04, chuyển từ muối tiêu sang Gaussian. So sánh trung vị và Gaussian bằng PSNR, SSIM.
+- **Thử đường biên** · Hạ D₀ từ 40 xuống 20 với Gaussian thông thấp. Sang tab 06, bật so sánh sáu toán tử và quan sát G.
+- **Thử khôi phục** · Tải gói ở tab 07 rồi nạp lại để xem ảnh xám, biên và mặt nạ. Nút khôi phục mặc định đưa các tham số về ban đầu.
+
+Ảnh tải lên được thu theo tỷ lệ nếu cạnh dài vượt 512 px. Khi cần giữ kích thước đầu vào, dùng lệnh bên dưới. Lưu kết quả thử ở thư mục riêng để giữ nguyên các bảng đối chứng.
+
+## Kiến trúc xử lý
 
 ```mermaid
-flowchart LR
-    A["Raw Dermoscopy<br/>data/raw/*.jpg"] --> M1["M1: Quality Diagnosis<br/>01_valid_mask + mu, var, E, G_textbook"]
-    M1 --> M2["M2: Photometric & ROI<br/>LUT + Otsu + Morph + Scoring (A-D)"]
-    M2 --> M3["M3: Histogram<br/>Textbook Matching, Masked HE, Local, CLAHE"]
-    M3 --> M4["M4: Spatial & Matching<br/>4 Filters, Separable, Cosine vs ZNCC"]
-    M4 --> M5["M5: Fourier 2D (6-step)<br/>DFT2/FFT2, Ideal/Gauss/Butter, Ringing"]
-    M5 --> M6["M6: Sharpen & 6 Edges<br/>Laplacian, Roberts..Kirsch, Canny"]
-    M6 --> M7["M7: Lossless Archive<br/>RLE, Huffman, LZW -> 07_archive.bin"]
+flowchart TD
+    A([Ảnh soi da]) --> Q["M1 · Đo trong vùng hợp lệ<br/>μ · σ² · E · G"]
+    Q --> P["M2 · Gamma và kéo giãn<br/>Chọn ROI bằng A, B, C hoặc D"]
+    P --> H["M3 · Khớp histogram"]
+    R[Ảnh tham chiếu] -.-> H
+    H --> S["M4 · Lọc không gian<br/>Cosine và ZNCC"]
+    T[Mẫu 96 × 96] -.-> S
+    S --> F["M5 · Lọc Fourier"]
+    F --> E["M6 · Laplacian và Canny"]
+    P -. ROI ban đầu .-> E
+    S -. Vị trí mẫu đạt ngưỡng .-> E
+    E --> G["Ảnh xám<br/>Huffman hoặc LZW"]
+    E --> B["Biên và ROI<br/>RLE theo hàng"]
+    B --> Z([M7 · 07_archive.bin])
+    G --> Z
+    Z --> V["Đọc lại và so từng pixel"]
+    classDef core fill:#EAF3F8,stroke:#306682,color:#123348
+    classDef mask fill:#DCF6EF,stroke:#08776C,color:#064F48
+    classDef io fill:#17354E,stroke:#17354E,color:#FFFFFF
+    class Q,H,S,F,G core
+    class P,E,B,V mask
+    class A,Z io
 ```
 
----
+Các phép tính cốt lõi nằm trong [modules](modules/). NumPy xử lý ma trận và FFT. OpenCV hỗ trợ đọc, ghi, trực quan hóa và đối chứng CLAHE. Bộ kiểm tra công thức nằm trong từng mô đun, tách biệt với các ca kiểm thử của [pytest](tests/).
 
-## 2. Kết quả kiểm chứng & Thực nghiệm 7 Module (`M1 → M7`)
+## Kết quả thực nghiệm
 
-### 2.1. Module 1 — Chẩn đoán Chất lượng & Vùng Ảnh Hợp Lệ (`M1: 4/4 White-box PASS`)
-* Khớp chính xác ma trận **`3×3` bài giảng (trang 32–34)** trên miền `[0, 1]`: `Mean = 0.4889`, `Var = 0.0899`, `Entropy = 2.4194`, `G_textbook = 0.4979` (dung sai `1e-4` theo làm tròn bài giảng; `3` ma trận `4×4` đạt sai số `< 1e-9`). Giữ `G_sobel` để đối chứng.
-* Tách viền đen liên thông mép ảnh (`01_valid_mask.png`) giúp ảnh `01_dark_vignette.jpg` (`66.8%` viền đen) có `mu_valid = 185.06` thay vì `58.53` toàn ảnh.
+| Phép thử | Trước | Sau | Diễn giải |
+|---|---:|---:|---|
+| Khoảng cách CDF ảnh 01 | 0,06542 | 0,00383 | Khớp histogram trong vùng hợp lệ |
+| Muối tiêu 5% | 18,43 dB | **33,99 dB** | Trung vị 3 × 3, SSIM 0,9294 |
+| Gaussian σ = 15 | 24,58 dB | **30,98 dB** | Gaussian 5 × 5, SSIM 0,8534 |
+| Gaussian 15 × 15 | 12,548 ms | 1,961 ms | Tách hai lượt, sai số cực đại bằng 0 trong lần đo |
+| Nén 5 gói | 752.640 B | **287.820 B** | Cr ≈ 2,615, tính cả đầu gói |
 
-### 2.2. Module 2 — Hiệu chỉnh Quang học & Đối chứng 4 Phương án ROI (`M2: 7/7 White-box PASS`)
-* Khớp tuyệt đối ma trận **`5×5` cắt mức cường độ `[4, 5]` (trang 77–78)**, 5 phép LUT (`~8×` nhanh hơn tính trực tiếp), Otsu, Morphology và cơ chế phạt vùng bám biên rộng `7 px` trước & sau Morphology.
-* **Phương án `D` (Chính):** đưa cả 5 ảnh về `1` thành phần liên thông (`03_low_contrast`: `102 → 1` mảnh, `ROI = 5.67%`; `04_blurry_lesion`: `41 → 1`, `3.90%`; `01_dark_vignette`: loại sạch viền đen, `45.77%`; `05_clear_lesion`: `0.51%`, gắn cờ trung thực `LOW_CONFIDENCE`).
+[Chất lượng M1–M6](outputs/m01_m06_progression_table.csv) · [Histogram](outputs/m03_histogram_comparison_table.csv) · [Nhiễu mô phỏng](outputs/m04_noise_benchmark_5img_avg.csv) · [Thời gian lọc](outputs/m04_separable_speedup.csv) · [Các bộ mã](outputs/m07_compression_summary.csv)
 
-![Đối chứng 4 phương án ROI A-B-C-D](outputs/m02_ablation_abcd_overview.png)
+### Khi nào nên giữ vùng ban đầu?
 
-### 2.3. Module 3 — Xử lý Histogram & Masked Histogram (`M3: 5/5 White-box PASS`)
-* Cài đặt đúng quy tắc **Histogram Matching bài giảng (trang 110–117, $H_2(z_j) \ge H_1(r_i)$ → LUT `[3,5,5,6,6,7,7,7]`)** song song với `nearest_cdf`, bổ sung `D_CDF` (khoảng cách L1 giữa 2 CDF), **Masked Global HE**, **Masked Histogram Matching**, **Mask-Aware Local Enhancement** (ảnh tích phân 2D) và đối chứng **CLAHE**.
-* Trên ảnh `01_dark_vignette.jpg`, `Masked Histogram Matching` (quy tắc bài giảng `H2 >= H1`) đưa `mu_valid` về **`137.31`** (cách `golden_ref` `136.93` chỉ `0.38` mức xám) và giảm **`94.15%`** khoảng cách `D_CDF` (`0.06542 → 0.00383`), vượt trội so với `Global HE` không mặt nạ (`mu_valid = 221.07`, `D_CDF = 0.33070`).
+M6 nhận vùng mới khi diện tích chiếm 0,5–75% vùng hợp lệ và Dice so với M2 đạt ít nhất 0,35. Dice chỉ đo độ trùng giữa hai bước. Ảnh 05 cho thấy tìm thấy mẫu ở đúng vị trí vẫn có thể đi kèm đường bao chưa phù hợp.
 
-![So sánh 6 phương pháp Histogram](outputs/m03_histogram_comparison.png)
+| Ảnh | ROI ban đầu / FOV | Dice ứng viên | Quyết định | Mã ảnh xám |
+|---|---:|---:|---|---|
+| 01 · Viền tối | 45,77% | 0,8342 | Nhận M6 | LZW |
+| 02 · Chói sáng | 5,87% | 0,0000 | Giữ M2 | Huffman |
+| 03 · Tương phản thấp | 5,67% | 0,9213 | Nhận M6 | Huffman |
+| 04 · Mờ | 3,90% | 0,0000 | Giữ M2 | Huffman |
+| 05 · Rõ | 0,51% | 0,2606 | Giữ M2, cần xem lại | Huffman |
 
-### 2.4. Module 4 — Lọc Không Gian, Tách Gaussian & Cosine vs ZNCC (`M4: 5/5 White-box PASS`)
-* **Tăng tốc Gaussian Separable (`1D × 1D` vs `2D`, `max_abs_err = 0`, `m04_separable_speedup.csv`):** kernel `15×15` đạt **`6.40×`** (lý thuyết `7.5×`), khớp tuyệt đối từng pixel.
-* **Trung bình khử nhiễu trên cả 5 ảnh (`seed = 42`, `m04_noise_benchmark_5img_avg.csv`):**
-  * **Salt & Pepper `5%`** (`Noisy: 18.43 dB, SSIM 0.4097`): **Median `3×3`** dẫn đầu áp đảo (`33.99 dB, SSIM 0.9294`, `+15.56 dB`).
-  * **Gaussian $\sigma = 15$** (`Noisy: 24.58 dB, SSIM 0.5389`): **Gaussian `5×5`** dẫn đầu (`30.98 dB, SSIM 0.8534`).
-* **Cosine nguyên bản vs ZNCC:** Cosine nguyên bản cho điểm cao giả trên ảnh không chứa mẫu (`0.936–0.976`) và cả ảnh xám đồng nhất `128` (`0.9929`); **ZNCC** từ chối sạch ảnh đồng nhất (`0.000`) và `4` ảnh khác (`0.251–0.326`), chỉ chấp nhận đúng ảnh `05_clear_lesion` (`0.976` tại `(64, 64)`). Xử lý an toàn ảnh nhỏ hơn template (`80×80` → `TEMPLATE_TOO_LARGE`, không crash).
+<details>
+<summary><strong>Xem đối chứng ROI, lọc nhiễu và dò biên</strong></summary>
 
-![Đối chứng Cosine vs ZNCC](outputs/m04_template_matching.png)
+![Bốn phương án chọn ROI](outputs/m02_ablation_abcd_overview.png)
+![So sánh khử nhiễu](outputs/m04_denoising_comparison.png)
+![Sáu toán tử dò biên](outputs/m06_edges_comparison.png)
 
-### 2.5. Module 5 — Lọc Miền Tần Số Fourier 2D (`M5: 4/4 White-box PASS`)
-* Đủ 6 bước lọc tần số (`Padding 2M×2N → Centering → FFT2 → H(u,v) → IFFT2 → Crop`), hỗ trợ song song **Zero Padding** (giáo trình) và **Reflect Padding** (mặc định trong pipeline, loại bỏ hoàn toàn biên giả trên ảnh đồng nhất `128`: `0` pixel biên giả so với `> 1,000` pixel khi Zero Padding). Kiểm chứng `DFT2` thủ công `8×8` khớp `np.fft.fft2` (`< 1e-10`).
-* Minh họa trực quan **Gibbs Ringing** bằng đồ thị cường độ 1D trên ảnh tổng hợp ($D_0 = 15$) và áp dụng **Gaussian LPF ($D_0 = 40$)** cho ảnh thực tế.
+</details>
 
-![Minh họa hiệu ứng Ringing 1D](outputs/m05_ringing_1d_demo.png)
+## Tái lập bằng dòng lệnh
 
-### 2.6. Module 6 — Làm Nét Laplacian, 6 Toán Tử Dò Biên & Liên Kết M2–M4–M6 (`M6: 4/4 White-box PASS`)
-* Cài đặt thuần NumPy: **Laplacian Sharpening** + đủ 6 toán tử dò biên (**Roberts, Sobel, Prewitt, Kirsch 8 hướng, Laplace, White-box Canny** với NMS 4 hướng `0° / 45° / 90° / 135°` đã kiểm chứng mảnh `<= 2.5 px` trên cả cạnh dọc, ngang, chéo `45°`, chéo `135°` và hình tròn).
-* Liên kết **M2 ROI sơ bộ (`06_roi_initial.png`) + M4 ZNCC (chỉ dùng khi `accepted = True`) + M6 Canny** tạo `06_roi_refined.png` dựa trên kiểm tra mức độ nhất quán hình học giữa ROI ban đầu và ROI tinh chỉnh (fallback an toàn về M2 khi cần), kèm overlay `06_lesion_overlay.png` và hàm `Dice / IoU`.
-
-![So sánh 6 toán tử dò biên](outputs/m06_edges_comparison.png)
-
-### 2.7. Module 7 — Nén Không Mất Mát Đa Khối (`07_archive.bin`) & Giải Nén Độc Lập (`M7: 4/4 White-box PASS`)
-* Đóng gói chung cả **3 khối** (`ROI Mask RLE` + `Edge Map RLE` + `Sharpened Image Huffman/LZW`) vào **`07_archive.bin`** (magic header `DV07`), giảm tổng dung lượng 5 archive từ `752,640` byte xuống `287,820` byte (**`Cr = 2.62×`**, **`Dr = 61.76%`**). Hỗ trợ giải nén độc lập chỉ từ tệp `.bin` qua `python decompress.py --input 07_archive.bin --output restored/` hoặc kiểm chứng bit-for-bit (`15/15` ma trận khớp tuyệt đối).
-* **RLE trên `06_roi_refined.png` (mẫu số `uint8` 1 byte/px):** $C_r = 54.54\times \text{ đến } 358.40\times$; **RLE trên `06_edges.png`:** $2.38\times \text{ đến } 9.33\times$.
-* **Huffman vs LZW trên `06_sharpened.npy`:** ảnh `01_dark_vignette` đạt `Huffman = 2.52×`, `LZW = 2.65×`; các ảnh `02–05` đạt `Huffman = 1.05–1.07×`, `LZW = 0.94–1.06×`.
-
----
-
-## 3. Cấu trúc thư mục & Hướng dẫn chạy (Live Tuning)
-
-```text
-dip-dermavision-pipeline/
-├── data/
-│   ├── raw/                                    # 5 ảnh soi da thực tế (đa dạng lỗi quang học)
-│   ├── golden_ref.png                          # Ảnh tham chiếu chuẩn (Module 3)
-│   └── template.png                            # Ảnh mẫu ROI 96x96 (Module 4)
-├── modules/
-│   ├── m01_quality.py                          # M1: BT.601, valid_mask, mu, var, E, G_textbook & G_sobel
-│   ├── m02_point_piecewise.py                  # M2: LUT, Otsu, Morphology, Border-Aware Scoring (A-B-C-D)
-│   ├── m03_histogram.py                        # M3: Global/Masked HE, Textbook Matching, Mask-Aware Local, CLAHE
-│   ├── m04_spatial_filter.py                   # M4: 4 Filters, Separable Gaussian, PSNR/SSIM, Cosine & ZNCC
-│   ├── m05_frequency.py                        # M5: Manual DFT2, 6-Step Ideal/Gaussian/Butterworth, Ringing 1D
-│   ├── m06_edge_sharpen.py                     # M6: Laplacian Sharp, 6 Edge Detectors (incl. White-box Canny), Dice/IoU
-│   └── m07_compression.py                      # M7: Lossless RLE (Row/Col), Huffman, LZW + exact roundtrip
-├── tests/                                      # 7 tệp unit test (33/33 White-box checks PASS)
-├── notebooks/                                  # 7 notebook 01..07 đã chạy sạch 0 lỗi
-├── outputs/                                    # Toàn bộ artifacts .npy, .png, .bin, .json, .csv
-├── main_pipeline.py                            # Điều phối trọn chuỗi M1->M7 + Live Tuning CLI
-├── requirements.txt
-└── README.md
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe main_pipeline.py --output runs/default
+.\.venv\Scripts\python.exe main_pipeline.py --input data/raw/01_dark_vignette.jpg --gamma 1.5 --slice-low 0 --slice-high 84 --m4-ksize 5 --m5-d0 20 --output runs/tuning
+.\.venv\Scripts\python.exe decompress.py --input outputs/01_dark_vignette/07_archive.bin --output runs/restored
 ```
 
-```bash
-# 1. Cài đặt thư viện
-pip install -r requirements.txt
+Mỗi ảnh có thư mục riêng với các mảng NPY, hình PNG, phép đo JSON và gói BIN. [Bộ giải nén](decompress.py) chỉ cần tệp BIN để khôi phục ba mảng sau xử lý. Ảnh RGB ban đầu vẫn cần lưu riêng. Các bảng tổng hợp và hình đối chứng được tạo trong [notebooks](notebooks/).
 
-# 2. Chạy toàn bộ 7 bộ kiểm thử White-box (M1 -> M7)
-pytest tests/
+## Dữ liệu và tài liệu
 
-# 3. Chạy trọn chuỗi M1 -> M7, giải nén độc lập hoặc mở giao diện Live Tuning 7-Tab
-python main_pipeline.py
-python decompress.py --input outputs/07_archive.bin --output outputs/restored_demo
-streamlit run app.py
-```
+- [ISIC 2019 đã tiền xử lý](https://www.kaggle.com/datasets/sudarsan007r/isic-2019-preprocessed-leakage-free-split) · Năm ảnh mẫu tương ứng các mã ISIC 0072229, 0032966, 0014061, 0013053 và 0062420. Ảnh tham chiếu mang mã 0034294.
+- Đinh Phú Hùng (2020), *Bài giảng Xử lý ảnh*, Trường Đại học Thủy Lợi.
+- [Otsu, 1979](https://doi.org/10.1109/TSMC.1979.4310076) · [Wang và cộng sự, 2004](https://pubmed.ncbi.nlm.nih.gov/15376593/) · [Canny, 1986](https://pubmed.ncbi.nlm.nih.gov/21869365/).
+
+**Nhóm 02** · Nguyễn Văn Phú Quang và Lê Quang Huy · S27-66TTNT
